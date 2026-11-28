@@ -1137,8 +1137,68 @@ test, serta reproduksi angka seed 42 30 s yang sudah di-commit dengan nilai iden
 | 4 | Model pilot: proposed (dual Transformer + bidirectional cross-attention) + 3 baseline, 1 seed, 10 s, budget kecil | **selesai** — pipeline hidup, tetapi belum generalize (lihat Tahap 4) |
 | 5 | Training penuh + freeze checkpoint/threshold | **selesai** — seed 42, 10 s, 4 model, test belum disentuh |
 | 6 | Prediksi test dengan model beku + 6 metrik | **selesai** — seed 42, 10 s, test dibaca sekali (lihat Tahap 6) |
-| 7 | Analisis komparatif: 4 eksperimen, multi-seed, bootstrap subjek, ablation | **sebagian** — Eksperimen 1 dan 2 selesai (3 seed × 2 durasi). Eksperimen 3 dijalankan tetapi sweep pertama tidak sah karena bug seed; bug + determinisme sudah diperbaiki, sweep harus diulang (lihat Tahap 7d). Eksperimen 4 belum |
+| 7e | Eksperimen 4: konfigurasi dataset (single/combined/LODO) | **kode siap, belum dijalankan** — kohort sudah didefinisikan dan dijaga; butuh 72 run (lihat Tahap 7e) |
+| 7 | Analisis komparatif: 4 eksperimen, multi-seed, bootstrap subjek, ablation | **sebagian** — Eksperimen 1, 2, dan 3 selesai (3/3 sah). Eksperimen 4 kodenya siap, belum dijalankan |
 | opsional | Lengan ECG-only Apnea-ECG terpisah (disetujui dosen) | belum |
+
+---
+
+### Tahap 7e — Eksperimen 4: konfigurasi dataset (KODE SIAP, BELUM DIJALANKAN)
+
+**Apa yang diminta paper (Sec. 3.1):** tiga konfigurasi training/evaluasi — (i) single-dataset
+dengan held-out subject dari dataset yang sama, (ii) combined-dataset dengan held-out dari semua
+dataset, (iii) LODO bila kompatibilitas memungkinkan. Ditambah peringatan eksplisit: penggabungan
+dataset **mengubah ukuran dan komposisi kohort**, jadi hasilnya tidak otomatis mengisolasi efek
+harmonisasi murni.
+
+**Masalah desain yang harus diselesaikan lebih dulu.** Kalau `single` diuji di test UCDDB dan
+`combined` diuji di test UCDDB+PSG, selisihnya mencampur efek harmonisasi dengan perbedaan
+komposisi test. Solusinya: **semua konfigurasi dinilai pada subjek test yang sama**, yaitu split
+test standar dataset target. Hanya sisi training yang berubah:
+
+| config | dilatih pada | diuji pada |
+|---|---|---|
+| `single` | dataset target | test dataset target |
+| `combined` | kedua dataset | test dataset target |
+| `lodo` | dataset lain | test dataset target |
+
+24 sel per seed (2 target × 3 config × 4 model), 72 run untuk 3 seed pada 30 s. `combined`
+dilatih ulang di sweep ini, bukan memakai Eksperimen 2, karena seed 42/1337 Eksperimen 2 berjalan
+di CPU sedangkan sweep ini di T4 — membandingkannya akan mencampur perangkat dengan kohort.
+
+**Inkompatibilitas protokol yang ditemukan dan diukur — ini yang paling penting.** Statistik
+normalisasi dibuat per dataset (Stage 3b-1). Skala respirasi berbeda jauh:
+
+| modalitas | UCDDB std | PSG std | rasio |
+|---|---|---|---|
+| ECG | 0,3464 | 0,1684 | 2,1× |
+| respirasi | **5,0409** | **0,1592** | **31,7×** |
+
+Diukur pada window 30 s: kalau statistik dataset training diterapkan ke dataset held-out, hanya
+**11,1%** sampel respirasi UCDDB yang tersisa di dalam clip ±5σ (dibandingkan 100,0% dengan
+statistiknya sendiri). Jadi LODO dalam bentuk naif akan mengukur clipping, bukan model.
+
+Keputusan: sisi held-out LODO memakai mean/std **per rekaman**. Alasan sah secara metodologis:
+tidak memakai label, tidak memakai statistik lintas rekaman, dan training tidak pernah melihat
+dataset held-out itu. Ini transformasi yang sama dengan arm `norm_per_record` yang sudah ada. Tapi
+tetap **penyimpangan dari protokol beku**, dan karena itu dicatat sebagai protokol terpisah, bukan
+dilebur dengan hasil utama.
+
+**Penjagaan yang dipasang, belajar dari Eksperimen 3:**
+1. `check_isolation()` menolak run bila ada subjek yang dinilai muncul di training, atau bila
+   dataset training tidak sesuai config. Diuji: 6 kombinasi benar lolos, kebocoran kohort dan
+   dataset yang salah ditolak.
+2. `27_verify_exp4.py` memeriksa artefaknya: 72 direktori run, `train_subjects` dan
+   `train_datasets` cocok manifest, tidak ada subjek bocor, setiap run membawa `weights_sha256`
+   (bukti memakai kode baru), dan set test sama antar config di dalam satu seed. Diuji dengan
+   empat fixture: PASS pada yang benar, FAIL pada kohort salah, provenance hilang, dan set test
+   berbeda.
+
+**Belum dijalankan.** Butuh ±72 run di T4. Notebook: `notebooks/colab_exp4_30s.ipynb`.
+
+**Batas tafsir yang harus ikut:** menambah dataset mengubah ukuran dan komposisi kohort, jadi
+`combined − single` bukan efek harmonisasi murni. Hasilnya harus ditulis sebagai efek
+"konfigurasi dataset", dengan arah dan besarnya, bukan sebagai isolasi harmonisasi.
 
 ---
 
@@ -1217,7 +1277,6 @@ test, serta reproduksi angka seed 42 30 s yang sudah di-commit dengan nilai iden
 ---
 
 ## 8. Cara memeriksa sendiri
-
 ```powershell
 # tampilan visual semua tahap
 start reports\stage_report.html

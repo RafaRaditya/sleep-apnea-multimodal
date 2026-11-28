@@ -44,7 +44,7 @@ Ditulis 24 November 2026.
 | Eksperimen paper | Status | Catatan |
 |---|---|---|
 | **Eksperimen 3 ulang** — ablation preprocessing | **selesai & sah (28 Nov, T4)** | Baseline mereproduksi Eksperimen 2 dalam batas noise. Clipping tidak membantu `proposed`; filter berperan besar. Detail + batas tafsir: `LOG_KERJA.md` Tahap 7d-2 |
-| **Eksperimen 4** — single- vs combined-dataset training, LODO 2 arah | belum | Perlu kohort pembanding yang didefinisikan dulu |
+| **Eksperimen 4** — single- vs combined-dataset training, LODO 2 arah | **kode siap, belum dijalankan** | Kohort sudah didefinisikan dan dijaga `check_isolation()`. LODO punya penyimpangan protokol terdokumentasi: normalisasi per rekaman di sisi held-out. Rincian di bagian "Eksperimen 4" di bawah |
 | Lengan ECG-only Apnea-ECG | belum | Disetujui dosen, terpisah dari multimodal |
 
 ### Persis di titik mana kita berhenti
@@ -142,7 +142,56 @@ artefaknya dari kode lama.
 
 ---
 
-## 4. Aturan yang tidak boleh dilanggar
+## 3b. Eksperimen 4 — definisi kohort (keputusan yang sudah diambil, belum dijalankan)
+
+Masalah yang harus diselesaikan sebelum run: tiga konfigurasi paper (Sec. 3.1) mengubah
+**komposisi kohort training**, jadi perbandingan naif mencampur "harmonisasi membantu" dengan
+"kohortnya berubah". Solusinya: semua konfigurasi dinilai pada **subjek test yang sama**.
+
+| config | dilatih pada | diuji pada |
+|---|---|---|
+| `single` | dataset target saja | subjek test dataset target |
+| `combined` | kedua dataset | subjek test dataset target |
+| `lodo` | dataset lain saja | subjek test dataset target |
+
+Untuk tiap target (UCDDB, PSG) dan 4 model: 2 × 3 × 4 = 24 sel per seed, **72 run** untuk 3 seed
+pada 30 s. `combined` **dilatih ulang**, tidak memakai Eksperimen 2, supaya perangkatnya sama.
+
+**Penyimpangan protokol yang wajib ikut dilaporkan — LODO normalisasi.** Statistik normalisasi
+dibuat per dataset (Stage 3b-1). Skala respirasi berbeda **31,7×** antara UCDDB (std 5,04) dan PSG
+(std 0,16). Kalau statistik dataset training diterapkan ke dataset held-out, hanya **11,1%**
+sampel respirasi UCDDB yang tersisa di dalam clip ±5σ — sisanya diratakan. Artinya LODO akan
+mengukur clipping, bukan model. Karena itu sisi held-out LODO memakai mean/std **per rekaman**.
+Tidak memakai label dan tidak memakai statistik lintas rekaman, dan training tidak pernah
+melihat dataset held-out itu. Ini tetap penyimpangan dari protokol beku, dan sudah diukur, bukan
+diasumsikan.
+
+**Batas yang tetap ada:** menambah dataset mengubah ukuran dan komposisi kohort, jadi hasilnya
+tidak mengisolasi efek harmonisasi murni. Paper menyatakan hal yang sama di Sec. 3.1.
+
+**Cara menjalankan:**
+
+```powershell
+# cek cepat
+python scripts\26_run_exp4.py --models resp_only --seed 42 --configs single,lodo --max-epochs 1 --train-cap 400
+
+# penuh (Colab T4, 72 run)
+python scripts\26_run_exp4.py --device cuda --workers 2 --seeds 42,1337,2024 --duration 30
+
+# setelah artefak diunduh
+python scripts\27_verify_exp4.py
+```
+
+Notebook: `notebooks/colab_exp4_30s.ipynb`. Verifier `27_verify_exp4.py` memeriksa artefaknya,
+bukan kodenya: 72 direktori run, `train_subjects`/`train_datasets` cocok manifest, tidak ada
+subjek yang dinilai ikut terlatih, setiap run membawa `weights_sha256`, dan set test sama antar
+config di dalam satu seed. Sudah diuji: PASS pada artefak sintetis yang benar, FAIL pada kohort
+salah, provenance hilang, dan set test yang berbeda.
+
+`check_isolation()` di dalam skrip menolak run yang kohortnya tidak sesuai, jadi kesalahan tipe
+Eksperimen 3 tidak bisa lolos diam-diam.
+
+---
 
 1. **Test dibaca sekali per seed.** Threshold dan checkpoint dibekukan di `frozen.json`
    **sebelum** test disentuh. Jangan tuning setelah melihat test.
