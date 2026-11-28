@@ -582,9 +582,12 @@ def build() -> str:
           '<code>resp_only</code> from per-record normalisation and clipping come entirely from '
           'seed 42 and are not claimable. Caveat carried throughout: the unfiltered cache keeps '
           '<code>resample_poly</code>, so that arm tests <i>added</i> filtering, not all '
-          'filtering. Experiment 4 (single- vs combined-dataset training, LODO) is not started. '
-          'The ECG-only Apnea-ECG arm is also open. Details: <code>LOG_KERJA.md</code> Stage '
-          '7d-2.</div>')
+          'filtering. Experiment 4 (single- vs combined-dataset training, LODO) is not started '
+          'but its cohort is defined and guarded. The ECG-only Apnea-ECG arm is also not run '
+          'yet: its 70 records, own split, and runner are prepared, and it is restricted to '
+          '<code>ecg_only</code> because the database has no respiratory channel. Its labels are '
+          'per minute, which is coarser than the PSG epoch rule, and its test split is 10 '
+          'subjects. Details: <code>LOG_KERJA.md</code> Stages 7d-2, 7e, 7f.</div>')
     else:
         a('<div class="note">Stage 7 has not been run yet.</div>')
 

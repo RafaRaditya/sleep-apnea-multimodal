@@ -34,17 +34,25 @@ INCLUDE_DIRS = [
 
 # The unfiltered cache is only needed for the preprocessing ablation (arm A4). Included
 # automatically when present so one zip serves both Experiment 2 and Experiment 3.
+# Apnea-ECG is the optional ECG-only arm: its own signal cache and windows, kept separate from
+# the multimodal directories so it cannot enter a multimodal or combined run.
 OPTIONAL_DIRS = [
     ("artifacts/signals_unfiltered", "artifacts/signals_unfiltered", "*.npy"),
     ("artifacts/signals_unfiltered", "artifacts/signals_unfiltered", "*.csv"),
     ("artifacts/signals_unfiltered", "artifacts/signals_unfiltered", "*.json"),
+    ("artifacts/signals_apnea_ecg", "artifacts/signals_apnea_ecg", "*.npy"),
+    ("artifacts/apnea_ecg", "artifacts/apnea_ecg", "*.csv"),
+    ("artifacts/apnea_ecg", "artifacts/apnea_ecg", "*.json"),
+    ("artifacts/windows_apnea_ecg", "artifacts/windows_apnea_ecg", "*.csv"),
+    ("artifacts/windows_apnea_ecg", "artifacts/windows_apnea_ecg", "*.json"),
 ]
 
 SKIP_PARTS = {"__pycache__"}
 
 
-def collect(scripts_only: bool = False) -> list[tuple[Path, str]]:
-    dirs = INCLUDE_DIRS[:2] if scripts_only else INCLUDE_DIRS
+def collect(scripts_only: bool = False,
+            apnea_only: bool = False) -> list[tuple[Path, str]]:
+    dirs = INCLUDE_DIRS[:2] if (scripts_only or apnea_only) else INCLUDE_DIRS
     optional = [] if scripts_only else OPTIONAL_DIRS
     items: list[tuple[Path, str]] = []
     for src_rel, arc_root, pattern in dirs:
@@ -56,6 +64,8 @@ def collect(scripts_only: bool = False) -> list[tuple[Path, str]]:
                 continue
             items.append((path, f"{arc_root}/{path.name}"))
     for src_rel, arc_root, pattern in optional:
+        if apnea_only and "apnea_ecg" not in src_rel:
+            continue
         src = ROOT / src_rel
         if not src.exists():
             print(f"note: {src_rel} absent, skipping (only needed for the ablation)")
@@ -72,10 +82,14 @@ def main() -> None:
     ap.add_argument("--out", default=str(ROOT / "research_cache.zip"))
     ap.add_argument("--scripts-only", action="store_true",
                     help="bundle just scripts/ and config/ (about 150 KB) so a code-only "
-                         "change does not require re-uploading the 786 MB signal cache")
+                         "change does not require re-uploading the 1.5 GB cache")
+    ap.add_argument("--apnea-only", action="store_true",
+                    help="bundle only the Apnea-ECG arm's cache plus scripts and config "
+                         "(about 800 MB). Use this instead of the full zip when you only need "
+                         "the optional ECG-only arm")
     args = ap.parse_args()
 
-    items = collect(scripts_only=args.scripts_only)
+    items = collect(scripts_only=args.scripts_only, apnea_only=args.apnea_only)
     total = sum(p.stat().st_size for p, _ in items)
     print(f"{len(items)} files, {total / 1e6:.1f} MB uncompressed")
 
@@ -101,11 +115,16 @@ def main() -> None:
     print(f"wrote {out.with_suffix('.manifest.json')}")
     if args.scripts_only:
         print("\nNext: upload this to MyDrive/research/research_scripts.zip and run the "
-              "'refresh code only' cell in the Colab notebook. The signal cache in the full "
-              "zip is unchanged, so it does not need re-uploading.")
+              "'refresh code only' cell in the Colab notebook. The signal caches are unchanged, "
+              "so they do not need re-uploading.")
+    elif args.apnea_only:
+        print("\nNext: upload this as MyDrive/research/research_cache_apnea.zip and point the "
+              "Apnea-ECG notebook's ZIP constant at it. Use it instead of the full 1.5 GB zip "
+              "when you only need the optional ECG-only arm.")
     else:
         print("\nNext: upload the zip to Google Drive at MyDrive/research/research_cache.zip, "
-              "then open notebooks/colab_ablation_30s.ipynb in Colab.")
+              "then open the Colab notebook you need. This bundle carries every cache, so it is "
+              "about 1.5 GB; --apnea-only gives a 736 MB bundle for just the ECG-only arm.")
 
 
 if __name__ == "__main__":

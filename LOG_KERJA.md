@@ -1139,7 +1139,62 @@ test, serta reproduksi angka seed 42 30 s yang sudah di-commit dengan nilai iden
 | 6 | Prediksi test dengan model beku + 6 metrik | **selesai** — seed 42, 10 s, test dibaca sekali (lihat Tahap 6) |
 | 7e | Eksperimen 4: konfigurasi dataset (single/combined/LODO) | **kode siap, belum dijalankan** — kohort sudah didefinisikan dan dijaga; butuh 72 run (lihat Tahap 7e) |
 | 7 | Analisis komparatif: 4 eksperimen, multi-seed, bootstrap subjek, ablation | **sebagian** — Eksperimen 1, 2, dan 3 selesai (3/3 sah). Eksperimen 4 kodenya siap, belum dijalankan |
-| opsional | Lengan ECG-only Apnea-ECG terpisah (disetujui dosen) | belum |
+| opsional | Lengan ECG-only Apnea-ECG terpisah (disetujui dosen) | **data + kode siap, belum dijalankan** — cache 70 record, split, runner, verifier (lihat Tahap 7f) |
+
+---
+
+### Tahap 7f — Lengan ECG-only Apnea-ECG (DATA + KODE SIAP, BELUM DIJALANKAN)
+
+**Kenapa ada.** Apnea-ECG tidak punya kanal respirasi, jadi ia ditolak dari jalur multimodal
+(keputusan audit #1). Dosen menyetujui lengan ECG-only terpisah, dan lengan itu yang disiapkan.
+
+**Data yang sudah diproses (bukan rencana):**
+
+| | |
+|---|---|
+| Record dasar | **70** — 16 id turunan (`aNNr`, `aNNer`) dibuang karena bukan subjek independen; melatih di parent dan menguji di turunannya adalah kebocoran |
+| Total durasi | **573,7 jam** (rata-rata 8,20 ± 0,54 jam) |
+| Label | per **menit**, simbol `A`/`N`; pooled positif **38,07%** (cocok dengan audit: 13.064 A dari 34.313 menit) |
+| Cakupan anotasi | 99,69%; 8 record < 99%, total celah hanya **107,7 menit** (0,31% sinyal) |
+| Grup klinis | a = 20 record (62% positif), b = 5 (10,8%), c = 10 (**0,3%**, kontrol sehat), x = 35 (36,7%) |
+
+Verifikasi bahwa angka itu bukan artefak: `a01` memang 96,1% apnea, `c01` 0% (kontrol). Jadi
+sebaran tinggi yang terlihat di dua record pertama bukan bug label.
+
+**Pemisahan yang disengaja.** Cache sinyal dan window Apnea-ECG berada di
+`artifacts/signals_apnea_ecg/` dan `artifacts/windows_apnea_ecg/`, **bukan** di `signals/` atau
+`windows/`. Kalau tercampur, record ECG-only bisa masuk run multimodal atau combined tanpa
+terlihat. Cache `.npy` (~788 MB) tidak di-commit; metadata dan window manifest di-commit.
+
+**Hanya `ecg_only`, dan alasannya.** `proposed` dan `simple_fusion` butuh input respirasi.
+Memberi mereka kanal palsu akan menghasilkan angka yang tampak sebanding dengan tabel multimodal
+padahal bukan, dan itu persis jenis klaim yang harus dihindari. Runner menolak model itu dengan
+pesan eksplisit. Untuk slot respirasi yang tidak terpakai, dataset mengembalikan array nol dan
+statistik normalisasi identitas (mean 0, std 1). Sudah diuji bahwa ini tidak mempengaruhi hasil:
+logits `ecg_only` identik ketika input respirasi diisi nol maupun noise 100×.
+
+**Normalisasi** di-fit hanya dari window training lengan ini, per seed dan durasi, disimpan di
+`artifacts/windows_apnea_ecg/norm_stats.json`. Memakai statistik multimodal akan salah: kohort
+berbeda, dan aturan paper adalah statistik training saja.
+
+**Protokol sama seperti eksperimen lain:** early stopping dan threshold hanya dari validation,
+test dibaca sekali per seed dengan threshold beku, enam metrik, plus AUC per subjek.
+
+**Tiga batas yang wajib ikut pada setiap angka lengan ini:**
+1. **Label per menit**, lebih kasar dari aturan epoch 30 s PSG. Window mewarisi label menit
+   tempat ia mulai. Ini weak label.
+2. **Test hanya 10 subjek**, jadi satu record bisa menopang metrik.
+3. **Tidak sebanding dengan tabel multimodal**: kohort berbeda, satu kanal, label per menit.
+   Jangan menaruh AUC lengan ini di samping 0,74 `resp_only` seolah pengukuran yang sama.
+
+**Bundle Colab.** Zip penuh kini **1,49 GB** (bertambah ~855 MB dari cache Apnea-ECG), dan itu
+membuat upload ulang menyakitkan. Karena itu ada `--apnea-only`: `research_cache_apnea.zip`
+**736 MB**, berisi scripts, config, dan cache lengan ini saja.
+
+**Penjagaan:** `31_verify_apnea_ecg_arm.py` memeriksa artefak — hanya `ecg_only`, statistik
+normalisasi dari training, tidak ada subjek di dua split, kohort test cocok manifest, dan
+`weights_sha256` ada. Diuji dengan empat kasus: artefak asli PASS; model non-ECG, provenance
+hilang, dan kohort test salah semuanya FAIL.
 
 ---
 

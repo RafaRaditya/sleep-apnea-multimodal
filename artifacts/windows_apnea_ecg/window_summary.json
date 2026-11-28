@@ -1,0 +1,153 @@
+{
+  "stage": "7f-2",
+  "seeds": [
+    42,
+    1337,
+    2024
+  ],
+  "durations_s": [
+    10,
+    30
+  ],
+  "split": {
+    "seed42_10s": {
+      "test": {
+        "windows": 28788,
+        "subjects": 10,
+        "positive_rate": 0.2897
+      },
+      "train": {
+        "windows": 294314,
+        "subjects": 50,
+        "positive_rate": 0.4108
+      },
+      "val": {
+        "windows": 29764,
+        "subjects": 10,
+        "positive_rate": 0.3213
+      }
+    },
+    "seed1337_10s": {
+      "test": {
+        "windows": 28527,
+        "subjects": 10,
+        "positive_rate": 0.3533
+      },
+      "train": {
+        "windows": 296148,
+        "subjects": 50,
+        "positive_rate": 0.387
+      },
+      "val": {
+        "windows": 29109,
+        "subjects": 10,
+        "positive_rate": 0.3768
+      }
+    },
+    "seed2024_10s": {
+      "test": {
+        "windows": 29518,
+        "subjects": 10,
+        "positive_rate": 0.3915
+      },
+      "train": {
+        "windows": 293707,
+        "subjects": 50,
+        "positive_rate": 0.3817
+      },
+      "val": {
+        "windows": 29337,
+        "subjects": 10,
+        "positive_rate": 0.366
+      }
+    },
+    "seed42_30s": {
+      "test": {
+        "windows": 9593,
+        "subjects": 10,
+        "positive_rate": 0.2898
+      },
+      "train": {
+        "windows": 98060,
+        "subjects": 50,
+        "positive_rate": 0.4108
+      },
+      "val": {
+        "windows": 9920,
+        "subjects": 10,
+        "positive_rate": 0.3214
+      }
+    },
+    "seed1337_30s": {
+      "test": {
+        "windows": 9508,
+        "subjects": 10,
+        "positive_rate": 0.3534
+      },
+      "train": {
+        "windows": 98670,
+        "subjects": 50,
+        "positive_rate": 0.3871
+      },
+      "val": {
+        "windows": 9702,
+        "subjects": 10,
+        "positive_rate": 0.3768
+      }
+    },
+    "seed2024_30s": {
+      "test": {
+        "windows": 9838,
+        "subjects": 10,
+        "positive_rate": 0.3915
+      },
+      "train": {
+        "windows": 97859,
+        "subjects": 50,
+        "positive_rate": 0.3818
+      },
+      "val": {
+        "windows": 9776,
+        "subjects": 10,
+        "positive_rate": 0.366
+      }
+    }
+  },
+  "windows": {
+    "10s": {
+      "rows": 1059212,
+      "positive_rate": 0.386,
+      "subjects": 70
+    },
+    "30s": {
+      "rows": 352926,
+      "positive_rate": 0.3861,
+      "subjects": 70
+    }
+  },
+  "notes": {
+    "label_source": "per-minute A/N annotation; the window inherits the label of the minute it starts in",
+    "severity": "positive-minute fraction; Apnea-ECG ships no AHI",
+    "separation": "kept out of artifacts/windows/ so it cannot enter a multimodal or combined run"
+  },
+  "clinical_groups_seed42": {
+    "test": {
+      "a": 3,
+      "b": 1,
+      "c": 1,
+      "x": 5
+    },
+    "train": {
+      "a": 16,
+      "b": 1,
+      "c": 7,
+      "x": 26
+    },
+    "val": {
+      "a": 1,
+      "b": 3,
+      "c": 2,
+      "x": 4
+    }
+  }
+}

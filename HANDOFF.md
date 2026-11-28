@@ -45,7 +45,7 @@ Ditulis 24 November 2026.
 |---|---|---|
 | **Eksperimen 3 ulang** — ablation preprocessing | **selesai & sah (28 Nov, T4)** | Baseline mereproduksi Eksperimen 2 dalam batas noise. Clipping tidak membantu `proposed`; filter berperan besar. Detail + batas tafsir: `LOG_KERJA.md` Tahap 7d-2 |
 | **Eksperimen 4** — single- vs combined-dataset training, LODO 2 arah | **kode siap, belum dijalankan** | Kohort sudah didefinisikan dan dijaga `check_isolation()`. LODO punya penyimpangan protokol terdokumentasi: normalisasi per rekaman di sisi held-out. Rincian di bagian "Eksperimen 4" di bawah |
-| Lengan ECG-only Apnea-ECG | belum | Disetujui dosen, terpisah dari multimodal |
+| Lengan ECG-only Apnea-ECG | **data + kode siap, belum dijalankan** | Cache, split, dan runner sudah ada; `ecg_only` saja. Label per menit, test 10 subjek. Rincian di bagian "Lengan Apnea-ECG" di bawah |
 
 ### Persis di titik mana kita berhenti
 
@@ -192,6 +192,53 @@ salah, provenance hilang, dan set test yang berbeda.
 Eksperimen 3 tidak bisa lolos diam-diam.
 
 ---
+
+## 3c. Lengan ECG-only Apnea-ECG (data + kode siap, belum dijalankan)
+
+Apnea-ECG tidak punya kanal respirasi, jadi ia tidak bisa masuk jalur multimodal. Dosen
+menyetujuinya sebagai **lengan ECG-only terpisah**, dan itu yang disiapkan di sini.
+
+| | |
+|---|---|
+| Record dasar | **70** (16 id turunan `aNNr`/`aNNer` dibuang) |
+| Total durasi | **573,7 jam**, rata-rata 8,20 ± 0,54 jam |
+| Label | per **menit** `A`/`N`; pooled positif **38,07%** |
+| Anotasi | 99,69% sinyal tercakup; 8 record < 99%, total celah hanya 107,7 menit |
+| Grup klinis | a = 20 (62% positif), b = 5 (10,8%), c = 10 (0,3%, kontrol), x = 35 (36,7%) |
+
+Cache sinyal `artifacts/signals_apnea_ecg/` (70 file, ~788 MB) **tidak** di-commit; metadata dan
+window manifest di-commit karena kecil dan merupakan rekamannya.
+
+**Pemisahan yang disengaja.** Cache dan window Apnea-ECG berada di direktori sendiri, bukan di
+`signals/` atau `windows/`. Kalau tercampur, record ECG-only bisa ikut masuk run multimodal atau
+combined tanpa terlihat.
+
+**Hanya `ecg_only`.** `proposed` dan `simple_fusion` butuh input respirasi; memberi mereka kanal
+palsu akan menghasilkan angka yang tampak sebanding dengan tabel multimodal padahal bukan.
+Runner menolak model itu eksplisit. Slot respirasi diisi array nol, dan itu terbukti tidak
+mempengaruhi logits — dengan noise 100× pun keluarannya identik.
+
+**Tiga batas yang wajib ikut:** label per menit (weak label, lebih kasar dari epoch PSG), test
+hanya 10 subjek sehingga satu record bisa menopang metrik, dan **tidak sebanding** dengan tabel
+multimodal.
+
+```powershell
+python scripts\28_apnea_ecg_cache.py      # sekali saja
+python scripts\29_apnea_ecg_windows.py
+python scripts\30_run_apnea_ecg_arm.py --device cuda --workers 2 --duration 30
+python scripts\31_verify_apnea_ecg_arm.py --duration 30
+```
+
+Notebook: `notebooks/colab_apnea_ecg_arm.ipynb`. Zip penuh kini ~1,49 GB, jadi lengan ini punya
+bundel sendiri: `python scripts\21_make_cache_zip.py --apnea-only` → `research_cache_apnea.zip`
+~736 MB. Notebook memakai bundel itu bila ada, jatuh ke zip penuh bila tidak.
+
+Verifier sudah diuji: artefak asli PASS; model non-ECG, provenance hilang, dan kohort test salah
+semuanya FAIL.
+
+---
+
+## 4. Aturan yang tidak boleh dilanggar
 
 1. **Test dibaca sekali per seed.** Threshold dan checkpoint dibekukan di `frozen.json`
    **sebelum** test disentuh. Jangan tuning setelah melihat test.

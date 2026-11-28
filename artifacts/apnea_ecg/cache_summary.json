@@ -1,0 +1,49 @@
+{
+  "stage": "7f-1",
+  "records_listed": 86,
+  "derived_records_excluded": [
+    "a01er",
+    "a01r",
+    "a02er",
+    "a02r",
+    "a03er",
+    "a03r",
+    "a04er",
+    "a04r",
+    "b01er",
+    "b01r",
+    "c01er",
+    "c01r",
+    "c02er",
+    "c02r",
+    "c03er",
+    "c03r"
+  ],
+  "records_processed": 70,
+  "total_hours": 573.7,
+  "labelled_minutes": 34313,
+  "positive_minutes": 13064,
+  "pooled_positive_fraction": 0.3807,
+  "records_with_coverage_below_0_99": [
+    "a14",
+    "b02",
+    "x12",
+    "x14",
+    "x15",
+    "x17",
+    "x23",
+    "x30"
+  ],
+  "preprocessing": {
+    "bandpass_hz": [
+      0.5,
+      40.0
+    ],
+    "order": 4,
+    "zero_phase": true,
+    "notch": "50/60 Hz if prominence > 10",
+    "target_fs_hz": 100.0
+  },
+  "label_rule": "per-minute A/N annotation; A -> positive. Windows inherit the label of the minute they fall in, which is a weak label like the PSG epoch rule.",
+  "normalization": "not applied here; training-only statistics at window materialisation"
+}
