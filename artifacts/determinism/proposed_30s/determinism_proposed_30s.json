@@ -1,0 +1,82 @@
+{
+  "stage": "7d-0",
+  "run_at": "2026-11-28 01:00:12",
+  "model": "proposed",
+  "seed": 42,
+  "duration_s": 30,
+  "epochs": 2,
+  "train_cap": 2048,
+  "device": "cpu",
+  "workers": 0,
+  "torch_version": "2.14.1+cpu",
+  "deterministic_algorithms": true,
+  "warn_only": true,
+  "comparisons": [
+    {
+      "comparison": "repeat",
+      "same_weights": true,
+      "weights_sha256": [
+        "23fb5a7e353fbff8282dbe06b89634c6587c418b21f59b7eb06b104d99111988",
+        "23fb5a7e353fbff8282dbe06b89634c6587c418b21f59b7eb06b104d99111988"
+      ],
+      "same_best_epoch": true,
+      "best_epoch": [
+        2,
+        2
+      ],
+      "same_epoch_count": true,
+      "epochs": [
+        2,
+        2
+      ],
+      "max_val_loss_diff": 0.0,
+      "max_train_loss_diff": 0.0,
+      "first_divergent_epoch": null,
+      "first_weight_divergent_epoch": null,
+      "same_weights_per_epoch": {
+        "1": true,
+        "2": true
+      },
+      "per_epoch_val_loss_diff": {
+        "1": 0.0,
+        "2": 0.0
+      },
+      "identical": true
+    },
+    {
+      "comparison": "resume",
+      "same_weights": true,
+      "weights_sha256": [
+        "23fb5a7e353fbff8282dbe06b89634c6587c418b21f59b7eb06b104d99111988",
+        "23fb5a7e353fbff8282dbe06b89634c6587c418b21f59b7eb06b104d99111988"
+      ],
+      "same_best_epoch": true,
+      "best_epoch": [
+        2,
+        2
+      ],
+      "same_epoch_count": true,
+      "epochs": [
+        2,
+        2
+      ],
+      "max_val_loss_diff": 0.0,
+      "max_train_loss_diff": 0.0,
+      "first_divergent_epoch": null,
+      "first_weight_divergent_epoch": null,
+      "same_weights_per_epoch": {
+        "1": true,
+        "2": true
+      },
+      "per_epoch_val_loss_diff": {
+        "1": 0.0,
+        "2": 0.0
+      },
+      "identical": true,
+      "resumed_from_epoch": 1,
+      "first_pass_stopped_after": 1
+    }
+  ],
+  "all_identical": true,
+  "interpretation": "all_identical=true means run-to-run variation is zero for this configuration on this device, so a rerun of Experiment 3 can attribute arm differences to preprocessing. all_identical=false means the ablation must not be interpreted; the first_divergent_epoch field shows where the two runs split."
+}

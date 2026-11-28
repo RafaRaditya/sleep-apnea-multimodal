@@ -43,9 +43,11 @@ OPTIONAL_DIRS = [
 SKIP_PARTS = {"__pycache__"}
 
 
-def collect() -> list[tuple[Path, str]]:
+def collect(scripts_only: bool = False) -> list[tuple[Path, str]]:
+    dirs = INCLUDE_DIRS[:2] if scripts_only else INCLUDE_DIRS
+    optional = [] if scripts_only else OPTIONAL_DIRS
     items: list[tuple[Path, str]] = []
-    for src_rel, arc_root, pattern in INCLUDE_DIRS:
+    for src_rel, arc_root, pattern in dirs:
         src = ROOT / src_rel
         if not src.exists():
             raise SystemExit(f"missing directory: {src}")
@@ -53,7 +55,7 @@ def collect() -> list[tuple[Path, str]]:
             if SKIP_PARTS & set(path.parts):
                 continue
             items.append((path, f"{arc_root}/{path.name}"))
-    for src_rel, arc_root, pattern in OPTIONAL_DIRS:
+    for src_rel, arc_root, pattern in optional:
         src = ROOT / src_rel
         if not src.exists():
             print(f"note: {src_rel} absent, skipping (only needed for the ablation)")
@@ -68,9 +70,12 @@ def collect() -> list[tuple[Path, str]]:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default=str(ROOT / "research_cache.zip"))
+    ap.add_argument("--scripts-only", action="store_true",
+                    help="bundle just scripts/ and config/ (about 150 KB) so a code-only "
+                         "change does not require re-uploading the 786 MB signal cache")
     args = ap.parse_args()
 
-    items = collect()
+    items = collect(scripts_only=args.scripts_only)
     total = sum(p.stat().st_size for p, _ in items)
     print(f"{len(items)} files, {total / 1e6:.1f} MB uncompressed")
 
@@ -94,8 +99,13 @@ def main() -> None:
                     "train/test outputs",
     }, indent=2), encoding="utf-8")
     print(f"wrote {out.with_suffix('.manifest.json')}")
-    print("\nNext: upload the zip to Google Drive at MyDrive/research/research_cache.zip, "
-          "then open notebooks/colab_train_30s.ipynb in Colab.")
+    if args.scripts_only:
+        print("\nNext: upload this to MyDrive/research/research_scripts.zip and run the "
+              "'refresh code only' cell in the Colab notebook. The signal cache in the full "
+              "zip is unchanged, so it does not need re-uploading.")
+    else:
+        print("\nNext: upload the zip to Google Drive at MyDrive/research/research_cache.zip, "
+              "then open notebooks/colab_ablation_30s.ipynb in Colab.")
 
 
 if __name__ == "__main__":

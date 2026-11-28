@@ -35,24 +35,48 @@ Ditulis 24 November 2026.
 | 6b/6c | Diagnostik kalibrasi & offset per rekaman | `artifacts/calibration/`, `artifacts/offset_probe/` |
 | **7a/7b** | **Eksperimen 1: agregasi multi-seed, validasi + test, 10 s** | `artifacts/aggregate/seed42-1337-2024_10s/` |
 | **7c** | **Eksperimen 2: window 30 s, 3 seed, agregasi** | `artifacts/aggregate/seed42-1337-2024_30s/` |
-| **7d** | **Eksperimen 3: ablation preprocessing, 30 run di T4** | `artifacts/ablation/seed42-1337-2024_30s/` — **dijalankan, belum dapat ditafsirkan** |
+| **7d** | **Eksperimen 3: ablation preprocessing, 30 run di T4 (sweep pertama, SALAH)** | `artifacts/ablation/seed42-1337-2024_30s/` — sudah **ditimpa** sweep yang sah |
+| **7d-0** | **Perbaikan bug seed + determinisme** | `scripts/24_determinism_check.py`, `artifacts/determinism/` |
+| **7d-2** | **Eksperimen 3 ulang: sah, 30 run di T4** | `artifacts/ablation/seed42-1337-2024_30s/`, diverifikasi `scripts/25_verify_ablation.py` |
 
 ### Belum dikerjakan (ini pekerjaan berikutnya)
 
 | Eksperimen paper | Status | Catatan |
 |---|---|---|
-| **Eksperimen 3** — ablation preprocessing | **dijalankan, perlu diulang** | Arm `baseline` menyimpang −0,164…+0,229 dari Eksperimen 2 padahal pipeline-nya identik. Data loader terbukti sama (selisih tensor 0,000000), jadi penyebabnya variasi run. Perbaiki determinisme dulu, lalu ulangi. Rincian di `LOG_KERJA.md` Tahap 7d |
+| **Eksperimen 3 ulang** — ablation preprocessing | **selesai & sah (28 Nov, T4)** | Baseline mereproduksi Eksperimen 2 dalam batas noise. Clipping tidak membantu `proposed`; filter berperan besar. Detail + batas tafsir: `LOG_KERJA.md` Tahap 7d-2 |
 | **Eksperimen 4** — single- vs combined-dataset training, LODO 2 arah | belum | Perlu kohort pembanding yang didefinisikan dulu |
 | Lengan ECG-only Apnea-ECG | belum | Disetujui dosen, terpisah dari multimodal |
 
 ### Persis di titik mana kita berhenti
 
-Eksperimen 1 dan 2 selesai dan terverifikasi (3 seed × 2 durasi, agregasi lengkap).
-Eksperimen 3 sudah **dijalankan penuh** (30 run, T4 GPU) tetapi **hasilnya belum dapat
-ditafsirkan**: arm `baseline`, yang pipeline-nya identik dengan Eksperimen 2, menyimpang
-−0,164…+0,229 di test AUC. Data loader sudah diverifikasi identik sampai 0,000000, jadi ini
-variasi training, bukan bug data. Sebelum mengutip angka ablation, tegakkan determinisme dan
-buktikan `baseline` mereproduksi Eksperimen 2.
+Eksperimen 1, 2, dan **3** selesai dan sah.
+
+Eksperimen 3 dijalankan ulang 28 November di T4 setelah bug seed dan non-determinisme CUDA
+diperbaiki. `scripts/25_verify_ablation.py` lulus: 30 direktori run, tidak ada smoke, dan
+`train_windows` per seed 38.711 / 39.294 / 38.901 — berbeda, jadi tiap seed benar-benar
+memakai split sendiri.
+
+**Hasil Eksperimen 3 yang boleh dikutip** (val AUC, selisih berpasangan vs baseline per seed):
+
+| Model | Temuan | Klaim |
+|---|---|---|
+| `proposed` | `no_clip` −0,029 ± 0,002; `clip_per_record` −0,056 ± 0,018, tanda konsisten 3/3 seed | clipping tidak membantu; jangan klaim "clipping merusak" karena efeknya kecil |
+| `proposed` | `no_filter` −0,195 val / −0,108 test, turun di 3/3 seed pada kedua split | filter tambahan berperan besar. Caveat: cache unfiltered tetap memakai `resample_poly`, jadi ini bukan "tanpa filter" |
+| `resp_only` | `norm_per_record` +0,065, `clip_per_record` +0,059 | **belum boleh diklaim** — seluruh keunggulan dari seed 42 saja |
+
+**Batas tafsir yang wajib ikut:** 10 dari 30 run memilih epoch 1 sebagai checkpoint terbaik,
+dan `best_epoch` berkorelasi positif dengan val AUC. Jadi sebagian selisih antar arm adalah
+lama training, bukan efek preprocessing. SD internal baseline 0,072 (`proposed`) dan 0,176
+(`resp_only`); selisih lebih kecil dari itu tidak terbedakan dengan n = 3.
+
+**Baseline vs Eksperimen 2:** hanya seed 2024 yang sebanding perangkatnya (sama-sama T4):
+`proposed` −0,051, `resp_only` −0,010. Seed 42/1337 beda perangkat. Tidak lagi 0,23 seperti
+sweep lama, jadi reproduksinya membaik tetapi tidak bit-per-bit. Itu dilaporkan sebagai batas,
+bukan disembunyikan.
+
+Keputusan yang sudah diambil: pembanding Eksperimen 3 adalah `baseline` yang dijalankan di
+perangkat yang sama (T4), bukan Eksperimen 2 yang seed 42/1337-nya berjalan di CPU. Perbandingan
+lintas perangkat tidak sah walaupun determinisme ditegakkan.
 
 ---
 
@@ -89,25 +113,32 @@ Empat hal yang **harus** dilaporkan apa adanya:
 
 Detail lengkap + tabel per dataset + bootstrap CI: `LOG_KERJA.md` Tahap 7a/7b/7c.
 
-**Eksperimen 3 (ablation) — ADA ANGKANYA, JANGAN DIKUTIP DULU.**
+**Eksperimen 3 (ablation) — sweep pertama salah, sudah diganti yang sah.**
 
-30 run selesai di T4 (5 arm × 2 model × 3 seed, 30 s). Tapi arm `baseline`, yang seharusnya
-identik dengan Eksperimen 2, memberi test AUC yang berbeda:
+Sweep 30 run 25 November dibuang karena bug, bukan karena variasi run seperti dugaan awal.
+`23_run_ablation.py` memuat `TRAIN_CFG` miliknya sendiri, sedangkan `train_one` membaca
+`TRAIN_CFG` dari modul `15_train`; mengubah seed di salinan lokal tidak berpengaruh. Semua run
+karena itu dilatih di split train **seed 42** sementara val/test-nya memakai seed yang diminta:
 
-| Model | seed | baseline (ablation) | Eksperimen 2 | selisih |
-|---|---|---|---|---|
-| proposed | 42 | 0,471 | 0,635 | −0,164 |
-| proposed | 1337 | 0,888 | 0,659 | +0,229 |
-| resp_only | 42 | 0,784 | 0,694 | +0,090 |
+| seed | subjek val di train | subjek test di train |
+|---|---|---|
+| 42 | 0/6 | 0/6 |
+| 1337 | **6/6** | **4/6** |
+| 2024 | 2/6 | **4/6** |
 
-Penyebabnya sudah diperiksa dan **bukan bug data**: loader menghasilkan tensor identik
-(selisih maksimum 0,000000 di 200 window), parameter sama, set test sama. Yang berbeda adalah
-hasil training — urutan batch, non-determinisme GPU, dan epoch terbaik yang terpilih berbeda
-(seed 42 memilih epoch 1, bukan epoch 5). Dengan validation hanya 6 subjek, itu cukup untuk
-menggeser angka test jauh. **Artinya variasi run (sampai 0,23) lebih besar daripada efek
-ablation (0,01–0,09), sehingga selisih antar arm belum bisa ditafsirkan.**
+Bukti tanpa menjalankan apa pun: `train_windows` tercatat 38.711 di ketiga seed, padahal seed 1337
+punya 39.294 dan seed 2024 punya 38.901. Itu juga sebabnya val AUC `proposed` seed 1337 terlihat
+0,9362.
 
-Rincian + tabel per seed: `LOG_KERJA.md` Tahap 7d.
+Bug diperbaiki, ditambah guard `check_split_isolation()` dan verifier artefak
+`scripts/25_verify_ablation.py`. Sweep ulang 28 November di T4 **sah**: 30 run, `train_windows`
+berbeda per seed, tidak ada subjek val/test di train. Angka yang berlaku adalah dari artefak
+sekarang, bukan tabel lama. Hasil dan batas tafsirnya: ringkasan di atas, rincian di
+`LOG_KERJA.md` Tahap 7d-2.
+
+Provenansinya bisa dicek sendiri: setiap `metrics_*.json` memuat `weights_sha256` dan digest
+per epoch, dua field yang hanya ditulis kode hasil perbaikan. Kalau field itu tidak ada, berarti
+artefaknya dari kode lama.
 
 ---
 
@@ -156,9 +187,53 @@ python scripts\10_report.py
 Zip dibuat oleh `python scripts\21_make_cache_zip.py`, berisi scripts + config + kedua cache
 sinyal + manifest window + norm stats. Dataset mentah tidak perlu di Colab.
 
-**Eksperimen 3 (ablation) — kode sudah siap, belum dijalankan:**
+**Penting: zip di disk bisa lebih tua daripada kode.** `research_cache.zip` yang ada dibuat
+25 November, sebelum perbaikan bug seed, jadi `15_train.py` di dalamnya masih versi lama dan
+`24_determinism_check.py` belum ada. Ada dua cara memperbarui:
 
 ```powershell
+# A. bangun ulang semuanya (~786 MB, upload ulang penuh)
+python scripts\21_make_cache_zip.py
+
+# B. hanya kode (~0,1 MB), cache sinyal tidak perlu di-upload ulang
+python scripts\21_make_cache_zip.py --scripts-only --out research_scripts.zip
+```
+
+Untuk B: upload `research_scripts.zip` ke `MyDrive/research/`, lalu jalankan cell
+"refresh code only" di notebook setelah cell extract. Cell itu juga mencetak provenance
+(`shared TRAIN_CFG: True`, `has split guard: True`) sebagai bukti kode yang benar sudah aktif.
+
+**Urutan cell notebook `colab_ablation_30s.ipynb`:** GPU check → mount & extract → refresh code
+(opsional) → cek keselarasan cache → **cek determinisme** → smoke 2 seed → run penuh → salin
+hasil. Cek determinisme sengaja ditaruh setelah extract (pernah salah urutan dan pasti gagal)
+dan sebelum run penuh, karena kalau CUDA tidak deterministik angka ablation tidak bisa
+ditafsirkan.
+
+**Smoke bukan hasil, dan tidak ikut tersalin.** Cell smoke menulis ke
+`artifacts/ablation/smoke` (1 epoch, cap 512 window). Cell salin sekarang hanya menyalin
+`seed42-1337-2024_30s/`, jadi Drive tidak lagi menerima folder smoke. Sebelumnya cell itu
+menyalin seluruh `artifacts/ablation/`, dan itu sebabnya smoke bisa muncul di unduhan.
+
+**Setelah unduh, jalankan verifier sebelum membaca angka:**
+
+```powershell
+python scripts\25_verify_ablation.py
+```
+
+Skrip ini memeriksa artefaknya, bukan niat kodenya: 30 direktori run tanpa tambahan,
+`train_windows` per seed cocok dengan manifest (38.711 / 39.294 / 38.901), tidak ada subjek
+val/test di dalam train seed itu, tidak ada run ter-cap, dan tidak ada folder smoke. Keluar
+dengan kode 1 dan menyebutkan penyebabnya bila ada yang gagal. Skrip ini juga mencetak tabel
+`baseline` vs Eksperimen 2 per seed, sudah dianotasi baris mana yang sebanding perangkatnya.
+Sudah diuji: PASS pada sweep sintetis yang benar, FAIL pada sweep lama dan pada sweep yang
+diberi folder smoke.
+
+**Eksperimen 3 (ablation) — jalankan ulang, kode sudah diperbaiki:**
+
+```powershell
+# buktikan determinisme dulu (di Colab T4, karena lokal tidak punya CUDA)
+python scripts\24_determinism_check.py --model proposed --duration 30 --epochs 2 --cap 2048 --device cuda --workers 0
+
 # lokal, cepat (1 seed, subset kecil) untuk cek konfigurasi
 python scripts\23_run_ablation.py --seeds 42 --models resp_only --duration 30 --max-epochs 1 --train-cap 512 --val-only
 
@@ -217,14 +292,21 @@ Total 10 s yang sudah selesai: ±11 jam.
 | 3 | Kohort pembanding untuk Eksperimen 4 | Tanpa ini, klaim efek harmonisasi tidak bisa dipisahkan dari perubahan komposisi cohort |
 | 4 | Apakah ablation pakai arsitektur `proposed` saja atau juga baseline | **Terjawab** — `proposed` + `resp_only` dipakai |
 | 5 | Durasi mana yang jadi konfigurasi utama untuk Eksperimen 3 dan 4 | **Terjawab** — 30 s, karena 10 s meremehkan model fusion |
-| 6 | **Determinisme training** — sekarang yang paling mendesak | Tanpa ini, hasil ablation tidak bisa ditafsirkan. Opsi: `torch.use_deterministic_algorithms(True)`, seed untuk DataLoader worker, dan/atau `workers=0`. Setelah itu, buktikan `baseline` mereproduksi Eksperimen 2 (mis. selisih test AUC < 0,02) sebelum menafsirkan arm lain |
+| 6 | ~~Determinisme training~~ | **Terjawab** — `set_determinism()` + SDPA dipaksa ke backend `math` + RNG state di resume. CPU identik sampai hash bobot; CUDA sudah diperbaiki tapi **belum diverifikasi ulang** |
+| 7 | Pembanding Eksperimen 3 | **Terjawab** — `baseline` di perangkat yang sama (T4). Eksperimen 2 seed 42/1337 berjalan di CPU, jadi perbandingan lintas perangkat tidak sah |
 
-**Rekomendasi saya (belum dijalankan):** jangan menambah arm baru dulu. Urutannya:
-1. Tegakkan determinisme (lihat #6) dan buktikan `baseline` mereproduksi Eksperimen 2.
-2. Setelah itu baru jalankan ulang 5 arm yang sudah ada — kodenya sudah siap, cukup
-   `notebooks/colab_ablation_30s.ipynb`.
-3. Kalau reproduksi tetap tidak tercapai meski deterministik, laporkan variabilitas run
-   sebagai batas metodologis, dan naikkan jumlah seed alih-alih menafsirkan selisih kecil.
+**Rekomendasi saya (belum dijalankan):** jalankan sweep ulang apa adanya, kodenya sudah benar.
+
+1. Jalankan `24_determinism_check.py` di Colab T4 dulu (belum pernah: laptop tidak punya CUDA).
+   Kalau hasilnya tidak identik, jangan lanjut — perbaiki dulu, karena di GPU angka ablation
+   tetap tidak bisa ditafsirkan.
+2. Setelah determinisme GPU terbukti, jalankan ulang 5 arm × 2 model × 3 seed lewat
+   `notebooks/colab_ablation_30s.ipynb`. Guard `check_split_isolation()` akan menghentikan run
+   kalau bug lama muncul lagi.
+3. Bandingkan `baseline` dengan Eksperimen 2 hanya bila perangkatnya sama; kalau tidak, pakai
+   `baseline` GPU sebagai acuan dan nyatakan beda perangkat di batasan.
+4. Kalau reproduksi tetap tidak tercapai meski deterministik, naikkan jumlah seed alih-alih
+   menafsirkan selisih kecil.
 
 Catatan: `cache_size=8` di loader ablation sudah diperbaiki menjadi 64, jadi run ulang akan
 jauh lebih cepat (sebelumnya 112 detik/epoch di GPU, seharusnya 14–24 detik).
@@ -244,6 +326,15 @@ jauh lebih cepat (sebelumnya 112 detik/epoch di GPU, seharusnya 14–24 detik).
 5. **Label PSG kasar**: epoch 30 s diwariskan ke window 10 s. Ini label noise, bukan bug.
 6. **Jangan pakai z-score per rekaman sebagai hasil utama.** Itu dipilih setelah melihat test dan
    merugikan validasi (0,644 → 0,601).
+7. **Konfigurasi yang di-import bisa punya salinan sendiri.** `23_run_ablation.py` memuat
+   `model.json` jadi `TRAIN_CFG` miliknya sendiri, sementara `train_one` membaca `TRAIN_CFG` dari
+   `15_train`. Setiap perubahan seed di salinan lokal tidak berpengaruh, dan sweep pertama
+   dilatih di satu split saja. Sekarang modul ablation memakai objek milik `15_train`, dan
+   `check_split_isolation()` gagal keras bila jumlah window atau subjek tidak cocok dengan seed.
+   Kalau menambah skrip baru, pakai `import_module("15_train").TRAIN_CFG`, jangan memuat ulang JSON.
+8. **Beda perangkat membuat angka tidak sebanding.** Seed 42/1337 Eksperimen 2 berjalan di CPU,
+   seed 2024 dan seluruh ablation di T4. Urutan operasi floating-point GPU berbeda, jadi
+   pembanding harus di perangkat yang sama.
 
 ---
 

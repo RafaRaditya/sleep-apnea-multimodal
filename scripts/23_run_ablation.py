@@ -40,7 +40,36 @@ dataset_mod = import_module("08_dataset")
 
 ROOT = Path(__file__).resolve().parents[1]
 WIN = ROOT / "artifacts" / "windows"
-TRAIN_CFG = json.loads((ROOT / "config" / "model.json").read_text(encoding="utf-8"))["training"]
+# Must be the SAME dict object 15_train owns. train_one reads TRAIN_CFG["seed"] from its own
+# module globals, so a private copy here silently pinned every ablation run to seed 42 while
+# the val/test loaders still used the requested seed's subjects. That trained on seed 42's
+# train split and evaluated on seed 1337's/2024's splits, whose subjects overlap it.
+TRAIN_CFG = train_mod.TRAIN_CFG
+
+
+def check_split_isolation(manifest: pd.DataFrame, seed: int, result: dict,
+                          arm: str, model_name: str) -> None:
+    """Abort if a run trained on any subject it is scored on.
+
+    This is the guard for the failure that invalidated the first Experiment 3 sweep: the
+    training seed was pinned to 42 while val/test came from the requested seed, so seed
+    1337's validation subjects (6 of 6) and test subjects (4 of 6) were already in training.
+    A split-level overlap check catches it regardless of which knob is misread.
+    """
+    sub = manifest[manifest.seed == seed]
+    train = set(sub[sub.split == "train"].subject_id)
+    expected_windows = int((sub.split == "train").sum())
+    if result["train_windows"] != expected_windows:
+        raise RuntimeError(
+            f"[{arm}/{model_name} seed {seed}] trained on {result['train_windows']} windows "
+            f"but seed {seed} has {expected_windows} train windows; the training seed did "
+            f"not match the evaluated seed")
+    for split in ("val", "test"):
+        overlap = sorted(train & set(sub[sub.split == split].subject_id))
+        if overlap:
+            raise RuntimeError(
+                f"[{arm}/{model_name} seed {seed}] {len(overlap)} {split} subjects also "
+                f"appear in training: {overlap}")
 
 
 def run_arm(arm: str, model_name: str, seed: int, duration: int, manifest: pd.DataFrame,
@@ -70,6 +99,8 @@ def run_arm(arm: str, model_name: str, seed: int, duration: int, manifest: pd.Da
         model_name, manifest, norm, duration, val_loader, val_rows, run_dir,
         max_epochs, patience, train_cap, device=device, num_workers=workers,
         train_ds_factory=make_train_ds)
+    if train_cap is None:
+        check_split_isolation(manifest, seed, result, arm, model_name)
     result["arm"] = arm
     result["arm_spec"] = abl.ARMS[arm]
     result["seed"] = seed

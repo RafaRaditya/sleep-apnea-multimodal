@@ -1,0 +1,86 @@
+{
+  "model": "proposed",
+  "params": 230402,
+  "duration_s": 30,
+  "seed": 42,
+  "weights_sha256": "23fb5a7e353fbff8282dbe06b89634c6587c418b21f59b7eb06b104d99111988",
+  "train_windows": 2048,
+  "train_subjects": 26,
+  "val_windows": 4801,
+  "val_subjects": 6,
+  "best_epoch": 2,
+  "best_val_loss": 0.7051,
+  "epochs_run": 2,
+  "history": [
+    {
+      "epoch": 1,
+      "train_loss": 0.6294,
+      "val_loss": 0.8266,
+      "lr": 0.000539,
+      "train_s": 63.5,
+      "val_s": 17.1,
+      "weights_sha256": "6e503d6364af8da22e581bd630e7aa7d644ab3deb7e25fd83203e5725e5865cb"
+    },
+    {
+      "epoch": 2,
+      "train_loss": 0.5732,
+      "val_loss": 0.7051,
+      "lr": 0.0,
+      "train_s": 65.4,
+      "val_s": 17.8,
+      "weights_sha256": "23fb5a7e353fbff8282dbe06b89634c6587c418b21f59b7eb06b104d99111988"
+    }
+  ],
+  "class_weights": [
+    0.6309,
+    2.4094
+  ],
+  "threshold": 0.15,
+  "threshold_val_f1": 0.1647,
+  "val_overall": {
+    "accuracy": 0.2585,
+    "sensitivity": 0.9093,
+    "specificity": 0.2016,
+    "precision": 0.0906,
+    "f1": 0.1647,
+    "roc_auc": 0.5127,
+    "tp": 351,
+    "tn": 890,
+    "fp": 3525,
+    "fn": 35,
+    "n": 4801,
+    "positives": 386
+  },
+  "val_by_dataset": {
+    "MIT-BIH_PSG": {
+      "accuracy": 0.2116,
+      "sensitivity": 0.9336,
+      "specificity": 0.0732,
+      "precision": 0.1619,
+      "f1": 0.2759,
+      "roc_auc": 0.3375,
+      "tp": 225,
+      "tn": 92,
+      "fp": 1165,
+      "fn": 16,
+      "n": 1498,
+      "positives": 241
+    },
+    "UCDDB": {
+      "accuracy": 0.2797,
+      "sensitivity": 0.869,
+      "specificity": 0.2527,
+      "precision": 0.0507,
+      "f1": 0.0958,
+      "roc_auc": 0.667,
+      "tp": 126,
+      "tn": 798,
+      "fp": 2360,
+      "fn": 19,
+      "n": 3303,
+      "positives": 145
+    }
+  },
+  "inference_ms_per_window": 3.558,
+  "checkpoint": "artifacts\\determinism\\proposed_30s\\run_repeat_b\\checkpoints\\proposed.pt"
+}

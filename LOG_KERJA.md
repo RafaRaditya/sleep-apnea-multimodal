@@ -34,7 +34,7 @@ Untuk serah-terima ke orang lain: lihat `HANDOFF.md` (urutan baca, status, atura
 | Status training | 10 s: 3 seed CPU · 30 s: seed 42 & 1337 CPU, **seed 2024 GPU (T4)** |
 | Status test | 10 s dan 30 s, 3 seed, 6 subjek/split; pooled AUC `resp_only` 0,742/0,747 (Tahap 7b, 7c) |
 | Status Eksperimen 2 | `proposed` +0,123 di 30 s, naik di **3/3 seed**; `resp_only` tidak terpengaruh (Tahap 7c) |
-| Status Eksperimen 3 | 30 run selesai (5 arm × 2 model × 3 seed, T4 GPU) tetapi **belum dapat ditafsirkan**: `baseline` menyimpang −0,164…+0,229 dari Eksperimen 2 (Tahap 7d) |
+| Status Eksperimen 3 | **selesai & sah** (28 Nov, T4): baseline reproduksi Exp 2 dalam batas noise; clipping tidak membantu, filter penting untuk `proposed` (Tahap 7d-2) |
 
 ---
 
@@ -724,7 +724,13 @@ Output: `artifacts/train/seed{42,1337,2024}_30s/`, `artifacts/test/seed{42,1337,
 test_by_dataset_mean_sd.csv, test_auc_decomposition_mean_sd.csv, test_bootstrap_by_seed.csv,
 test_per_seed.csv, val_ranking.csv, aggregate_run.json, test_aggregate_run.json}`.
 
-### Tahap 7d — Eksperimen 3: ablation preprocessing (DIJALANKAN, TAPI BELUM LAYAK DIKUTIP)
+### Tahap 7d — Eksperimen 3, sweep pertama (ARSIP: TIDAK SAH, DIGANTI TAHAP 7d-2)
+
+> **Baca ini sebagai arsip, bukan hasil.** Seluruh bagian Tahap 7d di bawah mendokumentasikan
+> sweep 25 November yang **tidak sah karena bug seed**. Angka di dalamnya tidak boleh dikutip.
+> Sweep yang berlaku adalah Tahap 7d-2 (28 November). Bagian ini dipertahankan karena alasan
+> diagnosisnya (awalnya dituduh non-determinisme) adalah pelajaran metodologis, dan karena
+> verifikasi "loader identik" yang dinyatakan lulus di sini ternyata hanya diuji pada seed 42.
 
 **Dijalankan 25 November 2026 di Colab T4:** 5 arm × 2 model × 3 seed, window 30 s,
 `device=cuda`, `workers=2`, 30/30 run lengkap dengan checkpoint.
@@ -783,6 +789,187 @@ menunjukkan perubahan hanya ±0,01 untuk `no_clip` dan `clip_per_record` di semu
 konsisten dengan "clipping hampir tidak berpengaruh pada model ini", tetapi juga konsisten dengan
 "efeknya lebih kecil dari noise run". Dua tafsir itu belum bisa dipisahkan.
 
+**KOREKSI 27 Nov 2026 — penyebab sebenarnya ditemukan, dan diagnosis lama salah.** Ada **bug yang membatalkan
+seluruh sweep**: `23_run_ablation.py:43` memuat `config/model.json` menjadi `TRAIN_CFG`
+**miliknya sendiri**, sedangkan `train_one` membaca `TRAIN_CFG` dari modul `15_train`. Dua
+objek berbeda. Baris `TRAIN_CFG["seed"] = seed` mengubah salinan lokal saja, jadi
+**`train_one` selalu memakai seed 42**, sementara loader val/test tetap memakai seed yang
+diminta.
+
+Bukti langsung ada di artefak, tanpa perlu menjalankan apa pun: ketiga seed mencatat
+`train_windows = 38711` — jumlah milik seed 42 — padahal seed 1337 seharusnya 39.294 dan
+seed 2024 seharusnya 38.901.
+
+Akibatnya terjadi kebocoran split di level subjek:
+
+| seed dilatih sbg | subjek val yang ada di train seed 42 | subjek test yang ada di train seed 42 |
+|---|---|---|
+| 42 | 0/6 (bersih) | 0/6 (bersih) |
+| 1337 | **6/6** | **4/6** |
+| 2024 | 2/6 | **4/6** |
+
+Itu yang menjelaskan angka val AUC 0,9362 untuk `proposed` seed 1337, padahal Eksperimen 2
+memberi 0,6369 ± 0,0153 — validasinya sudah dilihat saat training, jadi bukan prestasi model.
+Bug ini juga menjelaskan kenapa "loader identik" dulu dinyatakan lulus: verifikasi itu
+dijalankan di **seed 42**, satu-satunya seed yang tidak terkena bug. Semua angka di tabel
+Tahap 7d karena itu **tidak sah dan tidak boleh dikutip sebagai hasil Eksperimen 3**, bahkan
+sebagai "protokol belum stabil" — penyebabnya bug, bukan variabilitas.
+
+**Yang sudah diperbaiki (27 Nov 2026):**
+
+1. `23_run_ablation.py` sekarang memakai `TRAIN_CFG` milik `15_train` (objek yang sama), jadi
+   seed benar-benar berpindah.
+2. `check_split_isolation()` ditambahkan: setiap run gagal keras bila `train_windows` tidak
+   sama dengan jumlah milik seed itu, atau bila ada subjek val/test yang muncul di train.
+   Guard ini sudah diuji terhadap keadaan lama dan memang memicu error.
+3. Determinisme ditegakkan lewat `set_determinism()` di `15_train.py`: seed Python/NumPy/Torch,
+   `cudnn.deterministic`, `cudnn.benchmark=False`, `CUBLAS_WORKSPACE_CONFIG`, dan
+   `torch.use_deterministic_algorithms(warn_only=True)`.
+4. RNG state ikut disimpan di `resume_<model>.pt`, sehingga run Colab yang terputus melanjutkan
+   dengan urutan batch yang sama, bukan stream RNG baru.
+5. `weights_sha256` ditulis ke `metrics_<model>.json` supaya dua run bisa dibandingkan.
+6. Skrip baru `scripts/24_determinism_check.py` menguji dua hal: run yang sama dua kali, dan
+   run utuh vs run yang di-resume setelah 1 epoch.
+
+**Hasil verifikasi determinisme (27 Nov 2026, CPU laptop, 2 epoch, cap 512):**
+
+| Model | Durasi | repeat | resume |
+|---|---|---|---|
+| `resp_only` | 10 s | identik (max Δ val_loss 0,000000) | identik |
+| `proposed` | 30 s | identik (max Δ val_loss 0,000000) | identik |
+
+Bobot akhir sama sampai hash SHA-256, dan epoch terbaik yang terpilih juga sama.
+
+**Determinisme di CUDA: GAGAL pada percobaan pertama, sudah diperbaiki (28 Nov 2026).**
+Cek yang sama dijalankan di Colab T4 dan menghasilkan `repeat: identical=False` dengan
+`max_val_diff=0.0`. Kombinasi itu menunjuk penyebabnya dengan tepat: loss yang dicetak
+dibulatkan 4 desimal sehingga terlihat sama, padahal bobotnya sudah berbeda (hash berbeda).
+Warning PyTorch menyebut pelakunya:
+
+> Memory Efficient attention defaults to a non-deterministic algorithm.
+
+Jadi `torch.use_deterministic_algorithms(True, warn_only=True)` **tidak cukup**, karena
+`warn_only` membuat kernel non-deterministik hanya memperingatkan lalu tetap jalan. Ketiga
+backend `scaled_dot_product_attention` di CUDA (flash, memory-efficient, cudnn) punya
+backward pass yang non-deterministik; yang deterministik hanya backend `math`. Karena
+`nn.MultiheadAttention` memakai SDPA secara internal, seed apa pun tidak akan menolong.
+
+Perbaikan: `disable_nondeterministic_sdp()` mematikan flash/mem-efficient/cudnn dan
+mengaktifkan `math`, dipanggil dari `set_determinism()`. Biayanya kecil di sini karena
+urutannya hanya 150 token dengan d = 64. Cek determinisme juga sekarang berjalan dengan
+`strict_determinism=True` (`warn_only=False`), jadi kernel non-deterministik yang tersisa
+akan langsung melempar error bernama, bukan menghasilkan hash yang berbeda tanpa penjelasan.
+
+**Bug kedua yang muncul bersamaan: resume GPU crash.** `train_one` memuat
+`resume_<model>.pt` dengan `map_location=device`, dan `map_location` memindahkan **semua**
+tensor di checkpoint — termasuk ByteTensor RNG state — ke CUDA. `torch.set_rng_state()`
+hanya menerima tensor CPU, jadi `TypeError: RNG state must be a torch.ByteTensor`. Di lokal
+lolos karena perangkatnya CPU, sehingga bug ini tidak terlihat sampai dijalankan di GPU.
+`restore_rng_state()` sekarang memaksa `.cpu()` pada setiap tensor RNG.
+
+**Perbaikan pelaporan:** `history` kini menyimpan `weights_sha256` per epoch, dan
+`compare()` melaporkan `first_weight_divergent_epoch` serta `same_weights_per_epoch`. Sebelum
+ini laporan hanya punya `max_val_diff`, yang menyesatkan ketika loss kebetulan membulat sama.
+
+**Implikasi untuk cara membaca hasil:** pembanding `baseline` harus dijalankan **di perangkat
+yang sama** dengan arm lain. Eksperimen 2 seed 42 dan 1337 dijalankan di CPU, sedangkan sweep
+ablation di T4, sehingga perbandingan lintas perangkat tidak sah walaupun determinisme
+ditegakkan. Keputusan yang diambil: `baseline` GPU menjadi acuan Eksperimen 3, dan Eksperimen 2
+tetap dilaporkan apa adanya dengan catatan beda perangkat.
+
+**Langkah berikutnya, berurutan:**
+1. Jalankan `24_determinism_check.py` di Colab T4 (belum dilakukan — laptop tidak punya CUDA).
+2. Jalankan ulang 5 arm × 2 model × 3 seed. Guard kebocoran akan menghentikan run kalau bug
+   lama muncul lagi.
+3. Bandingkan `baseline` dengan Eksperimen 2 **hanya** jika perangkatnya sama; kalau tidak,
+   gunakan `baseline` GPU sebagai acuan dan nyatakan beda perangkat di batasan.
+4. Baru tafsirkan selisih antar arm.
+
+---
+
+#### Tahap 7d-2 — Sweep ulang (28 Nov 2026): sah, dan hasilnya
+
+Dijalankan di Colab T4, `device=cuda`, `workers=2`, 30 run (5 arm × 2 model × 3 seed), 30 s.
+Provenansinya bisa dibuktikan tanpa percaya laporan: setiap `metrics_*.json` memuat
+`weights_sha256` dan digest per epoch, dua field yang **hanya ada di kode hasil perbaikan**,
+jadi sweep ini benar-benar memakai kode baru.
+
+`scripts/25_verify_ablation.py` lulus seluruh pemeriksaan struktural:
+
+| Cek | Hasil |
+|---|---|
+| Direktori run | 30, sesuai harapan, tanpa tambahan |
+| Folder smoke | tidak ada |
+| `train_windows` per seed | 38.711 / 39.294 / 38.901 — **berbeda**, cocok manifest |
+| Subjek val/test di dalam train | tidak ada |
+| Run ter-cap | tidak ada |
+
+**Baseline GPU vs Eksperimen 2** (val / test AUC, selisih):
+
+| Model | seed | baseline val | Exp 2 val | Δ val | baseline test | Exp 2 test | Δ test |
+|---|---|---|---|---|---|---|---|
+| proposed | 42 | 0,6791 | 0,6213 | +0,058 | 0,6236 | 0,6348 | −0,011 |
+| proposed | 1337 | 0,8152 | 0,7890 | +0,026 | 0,7309 | 0,6586 | +0,072 |
+| proposed | 2024 | 0,7885 | 0,8192 | −0,031 | 0,6885 | 0,7398 | −0,051 |
+| resp_only | 42 | 0,5345 | 0,5207 | +0,014 | 0,6945 | 0,6944 | **0,000** |
+| resp_only | 1337 | 0,8637 | 0,8514 | +0,012 | 0,7729 | 0,7545 | +0,018 |
+| resp_only | 2024 | 0,8070 | 0,8100 | −0,003 | 0,7805 | 0,7905 | −0,010 |
+
+Seed 2024 adalah satu-satunya baris yang sebanding perangkatnya (sama-sama T4). Di sana
+`proposed` −0,051 dan `resp_only` −0,010. Kesimpulan yang jujur: **`baseline` tidak
+mereproduksi Eksperimen 2 secara bit-per-bit, tetapi selisihnya kini sebanding dengan lebar
+noise internal**, bukan 0,23 seperti sweep lama. Penyebab sisa: (a) beda perangkat untuk seed
+42/1337, (b) early-stop memilih epoch berbeda.
+
+**Efek early-stop adalah batas terbesar di sini, bukan preprocessing.** 10 dari 30 run (33%)
+memilih **epoch 1** sebagai checkpoint terbaik, dan korelasi `best_epoch` dengan val AUC
+positif (r = +0,27 `proposed`, +0,44 `resp_only`). Artinya sebagian perbedaan antar arm adalah
+"model ini sempat dilatih lebih lama sebelum berhenti", bukan efek transformasinya. Contoh
+paling jelas di `resp_only` seed 42: baseline berhenti di epoch 1 (val 0,5345) sedangkan
+`norm_per_record` juga epoch 1 tetapi val 0,7435 — jadi di sel ini efeknya nyata; sementara
+`clip_per_record` baru bagus setelah 8 epoch, yang tidak bisa dipisahkan dari lama training.
+
+**Selisih berpasangan per seed** (mengontrol komposisi split, yang merupakan sumber sebaran
+dominan), val AUC:
+
+| Model | Arm | Δ seed 42 | Δ 1337 | Δ 2024 | rata-rata | SD | tanda konsisten |
+|---|---|---|---|---|---|---|---|
+| proposed | `no_clip` | −0,030 | −0,031 | −0,027 | −0,029 | 0,002 | **ya** |
+| proposed | `clip_per_record` | −0,037 | −0,060 | −0,072 | −0,056 | 0,018 | **ya** |
+| proposed | `norm_per_record` | +0,129 | −0,072 | −0,057 | −0,000 | 0,112 | tidak |
+| proposed | `no_filter` | −0,011 | −0,240 | −0,336 | −0,195 | 0,167 | **ya** |
+| resp_only | `no_clip` | +0,001 | −0,010 | −0,006 | −0,005 | 0,006 | tidak |
+| resp_only | `clip_per_record` | +0,186 | −0,010 | +0,002 | +0,059 | 0,110 | tidak |
+| resp_only | `norm_per_record` | +0,209 | −0,014 | +0,001 | +0,065 | 0,125 | tidak |
+| resp_only | `no_filter` | +0,188 | −0,083 | −0,042 | +0,021 | 0,146 | tidak |
+
+**Yang boleh diklaim, dan yang tidak:**
+
+1. **Clipping tidak membantu `proposed`.** `no_clip` dan `clip_per_record` keduanya lebih buruk
+   dari baseline di **ketiga seed**, dengan SD kecil (0,002 dan 0,018). Ini satu-satunya temuan
+   yang stabil secara tanda, dan arahnya masuk akal: clipping membuang ekor sinyal yang di sini
+   justru informatif. Efeknya kecil (−0,03 dan −0,06), jadi tulis "tidak ada bukti clipping
+   membantu", jangan "clipping merusak".
+2. **Filter terbukti penting untuk `proposed`, dan itu konsisten.** `no_filter` turun
+   −0,011 / −0,240 / −0,336 (val) dan −0,033 / −0,218 / −0,072 (test), turun di ketiga seed
+   pada kedua split. Ini efek terbesar di seluruh ablation dan satu-satunya yang juga konsisten
+   di test. Tetapi ingat caveat `no_filter`: cache unfiltered masih memakai `resample_poly`,
+   jadi ini menguji filter **tambahan**, bukan tanpa filter sama sekali.
+3. **`norm_per_record` untuk `resp_only` belum boleh diklaim menang.** Rata-ratanya +0,065 val
+   / +0,041 test, tetapi seluruh keunggulannya berasal dari **seed 42** (+0,209 val, +0,109
+   test); di seed 1337 dan 2024 selisihnya ≈0. Dengan n=3 dan efek yang bergantung pada satu
+   split, itu belum bukti. Yang menarik justru stabilitas threshold-nya: SD threshold
+   `norm_per_record` 0,008 vs baseline 0,213, konsisten dengan argumen bahwa normalisasi per
+   rekaman memperbaiki kalibrasi skor — tapi itu hipotesis untuk diuji, bukan hasil.
+4. **`clip_per_record` untuk `resp_only` juga seed-42 saja** (+0,186 val), jadi sama: belum
+   bisa diklaim.
+
+**Peringatan metodologis yang harus ikut:** dengan 3 seed dan validation 6 subjek, SD internal
+baseline sendiri sudah 0,072 (`proposed`) dan 0,176 (`resp_only`). Setiap selisih antar arm
+yang lebih kecil dari itu **tidak bisa dibedakan dari noise**, kecuali kalau tandanya konsisten
+di ketiga seed seperti temuan 1 dan 2. Jangan menulis urutan ranking arm dari rata-rata saja.
+Tabel per-seed untuk sweep lama di atas **tidak berlaku** dan tidak boleh dipakai.
+
 **Bug performa yang ditemukan dan diperbaiki (26 Nov 2026).** `AblationDataset` dipakai dengan
 `cache_size` bawaan 8, sedangkan `WindowDataset` memakai 64. Akibatnya setiap epoch membaca ulang
 file `.npy` dari disk: 112 detik/epoch di GPU untuk 605 step, padahal Eksperimen 2 di GPU yang
@@ -790,11 +977,12 @@ sama mencatat 14–24 detik/epoch. Sudah diperbaiki (`cache_size=64` di train/va
 mengubah angka yang sudah ada, tetapi membuat run ulang jauh lebih murah.
 
 **Yang harus dilakukan sebelum hasil ini dipakai:**
-1. Jalankan ulang dengan `cache_size` yang sudah diperbaiki.
-2. Tetapkan protokol determinisme: `torch.use_deterministic_algorithms`, seed untuk DataLoader
-   worker, dan `workers=0` bila konsistensi lebih penting daripada kecepatan.
+1. Jalankan ulang dengan bug seed dan `cache_size` yang sudah diperbaiki.
+2. Tetapkan protokol determinisme: `torch.use_deterministic_algorithms`, `cudnn.deterministic`,
+   `CUBLAS_WORKSPACE_CONFIG`, RNG state di resume, dan `workers=0` bila konsistensi lebih
+   penting daripada kecepatan.
 3. Verifikasi ulang bahwa `baseline` mereproduksi Eksperimen 2 dalam toleransi yang dinyatakan
-   (misalnya selisih test AUC < 0,02) **sebelum** menafsirkan arm lain.
+   (misalnya selisih test AUC < 0,02) **dan di perangkat yang sama**, sebelum menafsirkan arm lain.
 4. Bila reproduksi tetap tidak tercapai, laporkan variabilitas run sebagai batas, dan naikkan
    jumlah seed alih-alih menafsirkan selisih kecil.
 
@@ -921,16 +1109,24 @@ test, serta reproduksi angka seed 42 30 s yang sudah di-commit dengan nilai iden
     sebanding bit-per-bit dengan dua seed lain; ini dicatat sebagai beda perangkat. Selain itu,
     window 30 s overfit lebih cepat (best epoch `ecg_only` = 1 di ketiga seed) di bawah budget
     epoch yang sama, sehingga perbandingan durasi juga tercampur perbedaan jumlah epoch efektif.
-15. **Variasi run lebih besar dari efek ablation — ini yang membatalkan Tahap 7d.** Arm
-    `baseline` ablation (pipeline identik dengan Eksperimen 2) menghasilkan test AUC yang
-    menyimpang **−0,164 sampai +0,229** dari Eksperimen 2. Data loader sudah terbukti identik
-    (selisih tensor 0,000000) dan jumlah parameter sama, jadi penyebabnya adalah variasi
-    training: urutan batch, non-determinisme GPU, dan titik early-stop. Karena validation hanya
-    6 subjek, epoch terbaik yang terpilih bisa berbeda jauh (seed 42: epoch 1 vs epoch 5), dan
-    model yang berbeda menghasilkan angka test berbeda. **Konsekuensinya: selisih antar arm
-    ablation yang besarnya 0,01–0,09 tidak boleh ditafsirkan sampai reproduksi baseline
-    ditegakkan.** Ini bukan alasan menyembunyikan hasil — hasilnya dilaporkan sebagai "protokol
-    belum stabil", bukan sebagai efek preprocessing.
+15. **Sweep Eksperimen 3 pertama tidak sah karena bug seed; sweep kedua (28 Nov) sah.**
+    `23_run_ablation.py` memuat `TRAIN_CFG` sendiri, sedangkan `train_one` membaca `TRAIN_CFG`
+    milik `15_train`, sehingga seed tidak pernah berpindah dari 42. Run "seed 1337" dan "seed 2024"
+    karena itu dilatih di **split train seed 42** dan dievaluasi di val/test milik seed sendiri:
+    6/6 subjek val seed 1337 dan 4/6 subjek test-nya sudah ada di data training. Buktinya
+    `train_windows` tercatat 38.711 di ketiga seed. Semua angka Tahap 7d harus dibuang, bukan
+    dilaporkan sebagai "protokol belum stabil". Bug diperbaiki, guard `check_split_isolation()`
+    ditambahkan, dan determinisme ditegakkan (`24_determinism_check.py`). Sweep ulang 28 Nov
+    memakai kode itu dan **sah**. Hasil dan tafsirannya di Tahap 7d-2.
+16. **Efek ablation tidak boleh dibaca dari rata-rata saja.** 10 dari 30 run memilih **epoch 1**
+    sebagai checkpoint terbaik, dan korelasi `best_epoch` dengan val AUC positif (r = +0,27
+    `proposed`, +0,44 `resp_only`). Jadi sebagian selisih antar arm adalah lama training, bukan
+    efek transformasi. Yang layak diklaim hanya selisih yang **tandanya konsisten di ketiga
+    seed**: clipping tidak membantu `proposed` (−0,03 / −0,06) dan filter berperan besar untuk
+    `proposed` (`no_filter` −0,195 val, −0,108 test). Keunggulan `norm_per_record` dan
+    `clip_per_record` pada `resp_only` seluruhnya berasal dari seed 42, jadi belum boleh
+    diklaim. SD internal baseline sendiri 0,072 (`proposed`) dan 0,176 (`resp_only`); selisih
+    lebih kecil dari itu tidak bisa dibedakan dari noise dengan n = 3.
 
 ---
 
@@ -941,7 +1137,7 @@ test, serta reproduksi angka seed 42 30 s yang sudah di-commit dengan nilai iden
 | 4 | Model pilot: proposed (dual Transformer + bidirectional cross-attention) + 3 baseline, 1 seed, 10 s, budget kecil | **selesai** — pipeline hidup, tetapi belum generalize (lihat Tahap 4) |
 | 5 | Training penuh + freeze checkpoint/threshold | **selesai** — seed 42, 10 s, 4 model, test belum disentuh |
 | 6 | Prediksi test dengan model beku + 6 metrik | **selesai** — seed 42, 10 s, test dibaca sekali (lihat Tahap 6) |
-| 7 | Analisis komparatif: 4 eksperimen, multi-seed, bootstrap subjek, ablation | **sebagian** — Eksperimen 1 dan 2 selesai (3 seed × 2 durasi). Eksperimen 3 dijalankan tapi protokolnya belum stabil sehingga belum dapat ditafsirkan (lihat Tahap 7d). Eksperimen 4 belum |
+| 7 | Analisis komparatif: 4 eksperimen, multi-seed, bootstrap subjek, ablation | **sebagian** — Eksperimen 1 dan 2 selesai (3 seed × 2 durasi). Eksperimen 3 dijalankan tetapi sweep pertama tidak sah karena bug seed; bug + determinisme sudah diperbaiki, sweep harus diulang (lihat Tahap 7d). Eksperimen 4 belum |
 | opsional | Lengan ECG-only Apnea-ECG terpisah (disetujui dosen) | belum |
 
 ---

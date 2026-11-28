@@ -572,9 +572,19 @@ def build() -> str:
           'resolved by this data. The bootstrap resamples subjects and ignores within-subject '
           'autocorrelation, so even these widths are optimistic.</div>')
 
-        a('<div class="note"><b>Still open (Experiments 3–4):</b> preprocessing ablation and '
-          'single- vs combined-dataset training with LODO. Also open: the ECG-only Apnea-ECG arm. '
-          'No results in this report cover those.</div>')
+        a('<div class="note"><b>Experiments 3 and 4.</b> Experiment 3 (preprocessing ablation) '
+          'ran on a T4 GPU: 5 arms x 2 models x 3 seeds at 30 s, verified by '
+          '<code>scripts/25_verify_ablation.py</code>. A first sweep was discarded because a '
+          'seed bug trained every arm on seed 42\'s split; the rerun fixes that. Two findings '
+          'survive a sign test across all three seeds: removing clipping does not help '
+          '<code>proposed</code> (-0.029 without clip, -0.056 with per-record clip), and '
+          'removing filtering hurts it clearly (-0.195 validation, -0.108 test). Gains for '
+          '<code>resp_only</code> from per-record normalisation and clipping come entirely from '
+          'seed 42 and are not claimable. Caveat carried throughout: the unfiltered cache keeps '
+          '<code>resample_poly</code>, so that arm tests <i>added</i> filtering, not all '
+          'filtering. Experiment 4 (single- vs combined-dataset training, LODO) is not started. '
+          'The ECG-only Apnea-ECG arm is also open. Details: <code>LOG_KERJA.md</code> Stage '
+          '7d-2.</div>')
     else:
         a('<div class="note">Stage 7 has not been run yet.</div>')
 

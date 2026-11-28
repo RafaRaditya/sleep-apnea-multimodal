@@ -20,7 +20,10 @@ Outputs (default artifacts/train/seed<seed>_<duration>s/):
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
+import os
+import random
 import sys
 import time
 from importlib import import_module
@@ -50,6 +53,108 @@ def pick_device(requested: str = "auto") -> torch.device:
     if requested != "auto":
         return torch.device(requested)
     return torch.device("cuda" if torch.cuda.is_available() else "cpu")
+
+
+def disable_nondeterministic_sdp() -> dict:
+    """Force scaled_dot_product_attention onto the deterministic math backend.
+
+    PyTorch picks a CUDA attention kernel per call: flash, memory-efficient, or math. Both
+    flash and memory-efficient have a non-deterministic backward pass, which is what made
+    nn.MultiheadAttention irreproducible on a T4 even with every seed fixed. The observed
+    symptom was identical printed losses with a different weight hash.
+
+    The flags are looked up individually because their availability differs across PyTorch
+    versions (enable_math_sdp and enable_cudnn_sdp are newer). Returns what was applied so
+    the determinism report can record it.
+    """
+    applied = {}
+    backend = torch.backends.cuda
+    for flag, value in (("enable_flash_sdp", False),
+                        ("enable_mem_efficient_sdp", False),
+                        ("enable_cudnn_sdp", False),
+                        ("enable_math_sdp", True)):
+        fn = getattr(backend, flag, None)
+        if fn is None:
+            applied[flag] = "unavailable"
+            continue
+        try:
+            fn(value)
+            applied[flag] = value
+        except Exception as exc:
+            applied[flag] = f"failed: {exc}"
+    return applied
+
+
+def set_determinism(seed: int, strict: bool = False) -> None:
+    """Make a run repeatable on the same device and library build.
+
+    Two identical invocations must produce identical weights, otherwise run-to-run spread
+    cannot be separated from a real effect. The first Experiment 3 sweep was read as if it
+    could, and its baseline arm disagreed with Experiment 2 by up to 0.23.
+
+    The attention backends matter and were the actual failure on a T4. PyTorch's
+    scaled_dot_product_attention has three CUDA implementations, and both flash and
+    memory-efficient have a non-deterministic backward pass. Leaving them enabled makes
+    nn.MultiheadAttention non-reproducible even with every seed fixed, which is exactly what
+    the first GPU determinism check showed: identical printed losses, different weight hash.
+    Disabling them forces the math backend, whose backward is deterministic. The cost is
+    negligible here (150 tokens, d_model=64).
+
+    strict=True turns warn_only off, so any remaining non-deterministic kernel raises
+    instead of silently producing a different result. Training keeps warn_only=True so a
+    long sweep is not aborted mid-run; the determinism check uses strict=True so a problem
+    surfaces as a named error rather than a mysterious weight mismatch.
+
+    CUBLAS_WORKSPACE_CONFIG must be a process environment variable before the first cuBLAS
+    handle is created, which is why it is set here and not in the trainer's argument parser.
+    """
+    os.environ.setdefault("CUBLAS_WORKSPACE_CONFIG", ":4096:8")
+    os.environ.setdefault("PYTHONHASHSEED", str(seed))
+    random.seed(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(seed)
+    torch.backends.cudnn.deterministic = True
+    torch.backends.cudnn.benchmark = False
+    disable_nondeterministic_sdp()
+    torch.use_deterministic_algorithms(True, warn_only=not strict)
+
+
+def capture_rng_state() -> dict:
+    """Snapshot every RNG that decides batch order and dropout masks."""
+    state = {"torch": torch.get_rng_state(), "numpy": np.random.get_state(),
+             "python": random.getstate()}
+    if torch.cuda.is_available():
+        state["cuda"] = torch.cuda.get_rng_state_all()
+    return state
+
+
+def restore_rng_state(state: dict | None) -> bool:
+    """Restore an RNG snapshot. Every tensor is forced back to CPU first.
+
+    The resume file is loaded with map_location=<training device>, and map_location moves
+    every tensor in the checkpoint, not just the model weights. torch.set_rng_state rejects
+    a CUDA tensor ("RNG state must be a torch.ByteTensor"), so a GPU resume crashed here
+    while the CPU path passed and hid the bug.
+    """
+    if not state:
+        return False
+    torch.set_rng_state(state["torch"].cpu())
+    np.random.set_state(state["numpy"])
+    random.setstate(state["python"])
+    if "cuda" in state and torch.cuda.is_available():
+        torch.cuda.set_rng_state_all([s.cpu() for s in state["cuda"]])
+    return True
+
+
+def weights_digest(state_dict: dict) -> str:
+    """Order-independent fingerprint of a model's weights."""
+    h = hashlib.sha256()
+    for key in sorted(state_dict):
+        h.update(key.encode())
+        h.update(state_dict[key].detach().cpu().numpy().tobytes())
+    return h.hexdigest()
 
 
 def rel_or_abs(path: Path) -> str:
@@ -122,15 +227,25 @@ def train_one(name: str, manifest: pd.DataFrame, norm: dict, duration: int,
               val_loader: DataLoader, val_rows: pd.DataFrame, out_dir: Path,
               max_epochs: int, patience: int, train_cap: int | None = None,
               device: torch.device | None = None, num_workers: int = 0,
-              train_ds_factory=None) -> dict:
+              train_ds_factory=None, stop_after: int | None = None,
+              strict_determinism: bool = False) -> dict:
     """train_ds_factory(train_rows) -> Dataset, for the preprocessing ablation.
 
     When omitted, the standard WindowDataset is used, so Stage 5 is unchanged.
+
+    stop_after ends the session after that many epochs without writing the final checkpoint
+    or metrics. It exists to simulate a preempted Colab session in the determinism check;
+    max_epochs stays unchanged so the learning-rate schedule matches an uninterrupted run,
+    which a short max_epochs would not.
+
+    strict_determinism raises instead of warning when a non-deterministic kernel is hit. The
+    determinism check passes True; training leaves it False.
     """
     device = device or torch.device("cpu")
     seed = TRAIN_CFG["seed"]
-    torch.manual_seed(seed)
-    np.random.seed(seed)
+    # Seeding must precede dataset/loader construction: the DataLoader's shuffle generator
+    # draws from the global torch RNG at iteration time.
+    set_determinism(seed, strict=strict_determinism)
 
     train_rows = manifest[(manifest.seed == seed) & (manifest.split == "train")]
     if train_cap:
@@ -201,6 +316,12 @@ def train_one(name: str, manifest: pd.DataFrame, norm: dict, duration: int,
         best["state"] = {k: v.to(device) for k, v in best["state"].items()}
         history = r["history"]
         start_epoch = r["next_epoch"]
+        # Older resume files carry no RNG state. Without this, a run resumed on Colab gets a
+        # fresh RNG stream and diverges from an uninterrupted run, which defeats the point
+        # of checkpointing epochs.
+        if not restore_rng_state(r.get("rng")):
+            print(f"[{name}] WARNING: {resume_path.name} has no RNG state; the resumed "
+                  f"stream will differ from an uninterrupted run", flush=True)
         print(f"[{name}] resuming at epoch {start_epoch + 1} "
               f"(best epoch {best['epoch']}, best val loss {best['val_loss']:.4f})",
               flush=True)
@@ -215,7 +336,8 @@ def train_one(name: str, manifest: pd.DataFrame, norm: dict, duration: int,
                     "scheduler": scheduler.state_dict(),
                     "next_epoch": next_epoch,
                     "best": {"val_loss": best["val_loss"], "epoch": best["epoch"]},
-                    "best_state": best["state"], "history": history}, resume_path)
+                    "best_state": best["state"], "history": history,
+                    "rng": capture_rng_state()}, resume_path)
 
     for epoch in range(start_epoch, max_epochs):
         model.train()
@@ -252,7 +374,11 @@ def train_one(name: str, manifest: pd.DataFrame, norm: dict, duration: int,
         history.append({"epoch": epoch + 1, "train_loss": round(train_loss, 4),
                         "val_loss": round(val_loss, 4),
                         "lr": round(scheduler.get_last_lr()[0], 6),
-                        "train_s": round(train_s, 1), "val_s": round(val_s, 1)})
+                        "train_s": round(train_s, 1), "val_s": round(val_s, 1),
+                        # A weight fingerprint per epoch. Losses are rounded to 4 decimals,
+                        # so two runs can print identical numbers while their weights differ;
+                        # this digest is what makes a divergence visible.
+                        "weights_sha256": weights_digest(model.state_dict())})
         pd.DataFrame(history).to_csv(out_dir / f"history_{name}.csv", index=False)
         print(f"[{name}] epoch {epoch + 1}/{max_epochs} train_loss={train_loss:.4f} "
               f"val_loss={val_loss:.4f} lr={scheduler.get_last_lr()[0]:.2e} "
@@ -266,6 +392,11 @@ def train_one(name: str, manifest: pd.DataFrame, norm: dict, duration: int,
                   f"(no improvement for {patience} epochs)", flush=True)
             break
         save_resume(epoch + 1)
+        if stop_after is not None and epoch + 1 >= stop_after:
+            print(f"[{name}] stopping after epoch {epoch + 1} (stop_after); "
+                  f"resume file written", flush=True)
+            return {"model": name, "stopped_after": epoch + 1,
+                    "best_epoch": best["epoch"], "history": history}
 
     model.load_state_dict(best["state"])
     ckpt_dir = out_dir / "checkpoints"
@@ -304,6 +435,7 @@ def train_one(name: str, manifest: pd.DataFrame, norm: dict, duration: int,
 
     result = {
         "model": name, "params": n_params(model), "duration_s": duration, "seed": seed,
+        "weights_sha256": weights_digest(best["state"]),
         "train_windows": int(len(train_rows)),
         "train_subjects": int(train_rows.subject_id.nunique()),
         "val_windows": int(len(val_rows)),

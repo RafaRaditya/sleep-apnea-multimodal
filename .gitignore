@@ -15,6 +15,9 @@ artifacts/signals_unfiltered/
 # Generated bundle for Colab (scripts/21_make_cache_zip.py). Upload to Drive instead.
 research_cache.zip
 research_cache.manifest.json
+# Code-only bundle (--scripts-only), for refreshing scripts without re-uploading the cache.
+research_scripts.zip
+research_scripts.manifest.json
 
 # Model checkpoints (~10 MB). Regenerate with scripts/15_train.py from config/model.json.
 *.pt
