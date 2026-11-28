@@ -583,11 +583,14 @@ def build() -> str:
           'seed 42 and are not claimable. Caveat carried throughout: the unfiltered cache keeps '
           '<code>resample_poly</code>, so that arm tests <i>added</i> filtering, not all '
           'filtering. Experiment 4 (single- vs combined-dataset training, LODO) is not started '
-          'but its cohort is defined and guarded. The ECG-only Apnea-ECG arm is also not run '
-          'yet: its 70 records, own split, and runner are prepared, and it is restricted to '
-          '<code>ecg_only</code> because the database has no respiratory channel. Its labels are '
-          'per minute, which is coarser than the PSG epoch rule, and its test split is 10 '
-          'subjects. Details: <code>LOG_KERJA.md</code> Stages 7d-2, 7e, 7f.</div>')
+          'but its cohort is defined and guarded. The separate ECG-only Apnea-ECG arm has run: '
+          '30 s AUC 0.680 +/- 0.100 and 10 s 0.660 +/- 0.108, but pooled AUC overstates it. On '
+          'seed 1337 the pooled value is 0.782 while the mean per-subject AUC is 0.380, so the '
+          'score separates subjects from each other rather than apnoea within a recording. One '
+          'subject can move it by 0.2, and the subject with the most apnoea (92% positive) '
+          'scores 0.140. That arm is optional and separate, with per-minute labels, a 10-subject '
+          'test split, and no comparability to the multimodal tables. Details: '
+          '<code>LOG_KERJA.md</code> Stages 7d-2, 7e, 7f.</div>')
     else:
         a('<div class="note">Stage 7 has not been run yet.</div>')
 

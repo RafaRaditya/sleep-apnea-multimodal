@@ -1,0 +1,90 @@
+{
+  "model": "ecg_only",
+  "params": 82306,
+  "duration_s": 30,
+  "seed": 1337,
+  "weights_sha256": "5426bc02cee3854f52fbfd3fb97e26c6953b8a01394d9c15f31119b00d38a71d",
+  "train_windows": 98670,
+  "train_subjects": 50,
+  "val_windows": 9702,
+  "val_subjects": 10,
+  "best_epoch": 1,
+  "best_val_loss": 0.6901,
+  "epochs_run": 4,
+  "history": [
+    {
+      "epoch": 1,
+      "train_loss": 0.4605,
+      "val_loss": 0.6901,
+      "lr": 0.000997,
+      "train_s": 49.0,
+      "val_s": 3.0,
+      "weights_sha256": "5426bc02cee3854f52fbfd3fb97e26c6953b8a01394d9c15f31119b00d38a71d"
+    },
+    {
+      "epoch": 2,
+      "train_loss": 0.3485,
+      "val_loss": 1.0376,
+      "lr": 0.000963,
+      "train_s": 49.6,
+      "val_s": 4.1,
+      "weights_sha256": "4157e89e3c18db2798c39bcb24cb075f7cca6cb7f4d41664d9e6416e1643d6e5"
+    },
+    {
+      "epoch": 3,
+      "train_loss": 0.3214,
+      "val_loss": 1.2799,
+      "lr": 0.000895,
+      "train_s": 48.8,
+      "val_s": 3.0,
+      "weights_sha256": "4dedf793b187eca7a64a507a647da83e61c2f522ef6ece527a653a550490d3fe"
+    },
+    {
+      "epoch": 4,
+      "train_loss": 0.3035,
+      "val_loss": 0.8222,
+      "lr": 0.000796,
+      "train_s": 48.6,
+      "val_s": 4.6,
+      "weights_sha256": "06a6c1b9536f2e6caf30e7094a70a556d9a1aaef5d3285fdab42bf98e99d510a"
+    }
+  ],
+  "class_weights": [
+    0.8158,
+    1.2917
+  ],
+  "threshold": 0.105,
+  "threshold_val_f1": 0.6564,
+  "val_overall": {
+    "accuracy": 0.6218,
+    "sensitivity": 0.9584,
+    "specificity": 0.4183,
+    "precision": 0.4991,
+    "f1": 0.6564,
+    "roc_auc": 0.7688,
+    "tp": 3504,
+    "tn": 2529,
+    "fp": 3517,
+    "fn": 152,
+    "n": 9702,
+    "positives": 3656
+  },
+  "val_by_dataset": {
+    "Apnea-ECG": {
+      "accuracy": 0.6218,
+      "sensitivity": 0.9584,
+      "specificity": 0.4183,
+      "precision": 0.4991,
+      "f1": 0.6564,
+      "roc_auc": 0.7688,
+      "tp": 3504,
+      "tn": 2529,
+      "fp": 3517,
+      "fn": 152,
+      "n": 9702,
+      "positives": 3656
+    }
+  },
+  "inference_ms_per_window": 0.323,
+  "checkpoint": "artifacts/apnea_ecg_arm/seed42-1337-2024_30s/runs/ecg_only_seed1337/checkpoints/ecg_only.pt"
+}

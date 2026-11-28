@@ -45,7 +45,7 @@ Ditulis 24 November 2026.
 |---|---|---|
 | **Eksperimen 3 ulang** — ablation preprocessing | **selesai & sah (28 Nov, T4)** | Baseline mereproduksi Eksperimen 2 dalam batas noise. Clipping tidak membantu `proposed`; filter berperan besar. Detail + batas tafsir: `LOG_KERJA.md` Tahap 7d-2 |
 | **Eksperimen 4** — single- vs combined-dataset training, LODO 2 arah | **kode siap, belum dijalankan** | Kohort sudah didefinisikan dan dijaga `check_isolation()`. LODO punya penyimpangan protokol terdokumentasi: normalisasi per rekaman di sisi held-out. Rincian di bagian "Eksperimen 4" di bawah |
-| Lengan ECG-only Apnea-ECG | **data + kode siap, belum dijalankan** | Cache, split, dan runner sudah ada; `ecg_only` saja. Label per menit, test 10 subjek. Rincian di bagian "Lengan Apnea-ECG" di bawah |
+| Lengan ECG-only Apnea-ECG | **selesai (28 Nov, T4), terpisah & opsional** | 30 s 0,680 ± 0,100 · 10 s 0,660 ± 0,108. Rapuh per subjek: pada seed 1337 pooled 0,782 tetapi rata-rata per subjek hanya 0,380. Rincian di bagian "Lengan Apnea-ECG" |
 
 ### Persis di titik mana kita berhenti
 
@@ -193,48 +193,65 @@ Eksperimen 3 tidak bisa lolos diam-diam.
 
 ---
 
-## 3c. Lengan ECG-only Apnea-ECG (data + kode siap, belum dijalankan)
+## 3c. Lengan ECG-only Apnea-ECG (selesai 28 Nov 2026, terpisah & opsional)
 
-Apnea-ECG tidak punya kanal respirasi, jadi ia tidak bisa masuk jalur multimodal. Dosen
-menyetujuinya sebagai **lengan ECG-only terpisah**, dan itu yang disiapkan di sini.
+**Status: terpisah dan opsional, sesuai persetujuan dosen.** Bukan bagian dari empat eksperimen
+utama paper. Apnea-ECG tidak punya kanal respirasi, jadi ditolak dari jalur multimodal (audit #1),
+dan dosen menyetujui jalur ECG-only terpisah. Jangan menaruh angkanya di tabel yang sama dengan
+hasil multimodal.
 
-| | |
-|---|---|
-| Record dasar | **70** (16 id turunan `aNNr`/`aNNer` dibuang) |
-| Total durasi | **573,7 jam**, rata-rata 8,20 ± 0,54 jam |
-| Label | per **menit** `A`/`N`; pooled positif **38,07%** |
-| Anotasi | 99,69% sinyal tercakup; 8 record < 99%, total celah hanya 107,7 menit |
-| Grup klinis | a = 20 (62% positif), b = 5 (10,8%), c = 10 (0,3%, kontrol), x = 35 (36,7%) |
+**Hasil (6 run, T4, `ecg_only`):**
 
-Cache sinyal `artifacts/signals_apnea_ecg/` (70 file, ~788 MB) **tidak** di-commit; metadata dan
-window manifest di-commit karena kecil dan merupakan rekamannya.
+| Durasi | seed 42 | seed 1337 | seed 2024 | mean ± SD |
+|---|---|---|---|---|
+| 30 s | 0,5828 | 0,7823 | 0,6740 | **0,6797 ± 0,0999** |
+| 10 s | 0,5801 | 0,7831 | 0,6161 | **0,6598 ± 0,1083** |
 
-**Pemisahan yang disengaja.** Cache dan window Apnea-ECG berada di direktori sendiri, bukan di
-`signals/` atau `windows/`. Kalau tercampur, record ECG-only bisa ikut masuk run multimodal atau
-combined tanpa terlihat.
+**Angka pooled itu tidak boleh dibaca sebagai performa model.** Analisis per subjek:
 
-**Hanya `ecg_only`.** `proposed` dan `simple_fusion` butuh input respirasi; memberi mereka kanal
-palsu akan menghasilkan angka yang tampak sebanding dengan tabel multimodal padahal bukan.
-Runner menolak model itu eksplisit. Slot respirasi diisi array nol, dan itu terbukti tidak
-mempengaruhi logits — dengan noise 100× pun keluarannya identik.
+| seed (30 s) | pooled AUC | rata-rata per subjek | rentang LODO |
+|---|---|---|---|
+| 42 | 0,583 | 0,543 (8 subjek terdefinisi) | 0,475–0,795 |
+| 1337 | 0,782 | **0,380** (9 subjek) | 0,745–0,837 |
+| 2024 | 0,674 | 0,675 (10 subjek) | 0,618–0,777 |
+
+Tiga hal yang harus ikut: (1) beberapa subjek test hanya punya satu kelas sehingga AUC-nya tak
+terdefinisi (`c04`, `x04`, `x29`) — konsekuensi grup `c` yang kontrol sehat; (2) satu subjek bisa
+menggeser pooled sangat jauh; (3) pada seed 1337 rata-rata per subjek hanya 0,380 sementara
+pooled 0,782, artinya pooled mengukur pemisahan antar subjek, bukan pemisahan apnea di dalam
+rekaman. Subjek paling banyak apnea (`a04`, 92% positif) justru paling buruk: AUC 0,140.
+
+**Kesimpulan jujur:** ECG saja tidak cukup pada Apnea-ECG di bawah protokol ini. Jangan menulis
+"ECG-only mencapai 0,68" tanpa menyertakan rata-rata per subjek 0,38–0,67 dan rentang LODO 0,32.
 
 **Tiga batas yang wajib ikut:** label per menit (weak label, lebih kasar dari epoch PSG), test
 hanya 10 subjek sehingga satu record bisa menopang metrik, dan **tidak sebanding** dengan tabel
 multimodal.
 
+**Cacat provenance yang ditemukan verifier dan sudah diperbaiki.** `norm_stats.json` awalnya
+hanya ditulis ke direktori bersama yang tidak ikut saat hasil diunduh, dan file bersama yang
+ter-commit itu sisa smoke test (hanya 2 seed, hanya 30 s). Sekarang runner menulis salinan ke
+direktori run, file bersama diregenerasi lengkap (3 seed × 2 durasi), dan verifier merekonstruksi
+dari manifest training bila salinan tidak ada — dilaporkan sebagai rekonstruksi.
+
+**Data:** 70 record dasar (16 id turunan dibuang), 573,7 jam, label per menit `A`/`N`, pooled
+positif 38,07%, cakupan anotasi 99,69%. Grup klinis: a=20 (62% positif), b=5 (10,8%), c=10
+(0,3%, kontrol), x=35 (36,7%).
+
+**Hanya `ecg_only`.** `proposed` dan `simple_fusion` butuh input respirasi; memberi mereka kanal
+palsu akan menghasilkan angka yang tampak sebanding dengan tabel multimodal padahal bukan.
+Runner menolak model itu eksplisit. Slot respirasi diisi array nol dan norm identitas, dan sudah
+diuji tidak mempengaruhi logits (noise 100× pun identik).
+
 ```powershell
 python scripts\28_apnea_ecg_cache.py      # sekali saja
 python scripts\29_apnea_ecg_windows.py
 python scripts\30_run_apnea_ecg_arm.py --device cuda --workers 2 --duration 30
-python scripts\31_verify_apnea_ecg_arm.py --duration 30
+python scripts\31_verify_apnea_ecg_arm.py --duration 30   # ulangi dengan --duration 10
 ```
 
-Notebook: `notebooks/colab_apnea_ecg_arm.ipynb`. Zip penuh kini ~1,49 GB, jadi lengan ini punya
-bundel sendiri: `python scripts\21_make_cache_zip.py --apnea-only` → `research_cache_apnea.zip`
-~736 MB. Notebook memakai bundel itu bila ada, jatuh ke zip penuh bila tidak.
-
-Verifier sudah diuji: artefak asli PASS; model non-ECG, provenance hilang, dan kohort test salah
-semuanya FAIL.
+Notebook: `notebooks/colab_apnea_ecg_arm.ipynb`. Bundel kecil: `--apnea-only` →
+`research_cache_apnea.zip` ~736 MB, dipakai notebook bila ada.
 
 ---
 

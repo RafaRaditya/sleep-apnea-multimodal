@@ -1,0 +1,30 @@
+{
+  "stage": "7f-3",
+  "run_at": "2026-11-28 09:55:41",
+  "seeds": [
+    42,
+    1337,
+    2024
+  ],
+  "models": [
+    "ecg_only"
+  ],
+  "duration_s": 30,
+  "device": "cuda",
+  "workers": 2,
+  "train_cap": null,
+  "dataset": "Apnea-ECG",
+  "why_separate": "ECG-only database: no respiratory channel, so it cannot enter the multimodal path. Kept in its own split and cache by design.",
+  "label_rule": "per-minute A/N annotation; the window inherits the label of the minute it starts in. Coarser than the PSG 30 s epoch rule: weak label.",
+  "severity": "positive-minute fraction; Apnea-ECG ships no AHI",
+  "normalisation": "fitted on this dataset's training windows only, per seed and duration (artifacts/windows_apnea_ecg/norm_stats.json)",
+  "models_allowed": [
+    "ecg_only"
+  ],
+  "models_refused": {
+    "proposed": "requires a respiratory branch; Apnea-ECG has no respiratory channel",
+    "simple_fusion": "requires two branches; would need a fabricated second input",
+    "resp_only": "Apnea-ECG has no respiratory channel"
+  },
+  "comparability": "numbers from this arm are NOT comparable to the multimodal tables: different cohort, single channel, and minute-level labels"
+}

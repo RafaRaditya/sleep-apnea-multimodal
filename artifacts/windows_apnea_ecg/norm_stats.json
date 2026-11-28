@@ -1,34 +1,60 @@
 {
   "42": {
+    "10s": {
+      "Apnea-ECG": {
+        "ecg": {
+          "mean": 0.0,
+          "std": 0.372399,
+          "n_values": 294314000
+        }
+      }
+    },
     "30s": {
       "Apnea-ECG": {
         "ecg": {
           "mean": 0.0,
           "std": 0.372407,
           "n_values": 294180000
-        },
-        "resp": {
-          "mean": 0.0,
-          "std": 1.0,
-          "n_values": 0,
-          "note": "placeholder; this dataset has no respiratory channel and ecg_only never reads this input"
         }
       }
     }
   },
   "1337": {
+    "10s": {
+      "Apnea-ECG": {
+        "ecg": {
+          "mean": 0.0,
+          "std": 0.377043,
+          "n_values": 296148000
+        }
+      }
+    },
     "30s": {
       "Apnea-ECG": {
         "ecg": {
           "mean": 0.0,
           "std": 0.377022,
           "n_values": 296010000
-        },
-        "resp": {
+        }
+      }
+    }
+  },
+  "2024": {
+    "10s": {
+      "Apnea-ECG": {
+        "ecg": {
+          "mean": -0.0,
+          "std": 0.371264,
+          "n_values": 293707000
+        }
+      }
+    },
+    "30s": {
+      "Apnea-ECG": {
+        "ecg": {
           "mean": 0.0,
-          "std": 1.0,
-          "n_values": 0,
-          "note": "placeholder; this dataset has no respiratory channel and ecg_only never reads this input"
+          "std": 0.371244,
+          "n_values": 293577000
         }
       }
     }

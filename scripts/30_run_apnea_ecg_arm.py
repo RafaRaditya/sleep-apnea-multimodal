@@ -150,6 +150,9 @@ def main() -> None:
           f"duration={args.duration}s\n", flush=True)
 
     # Norm statistics are rebuilt for exactly the seeds asked for, from training rows only.
+    # Written into the run directory as well, because a shared location under
+    # artifacts/windows_apnea_ecg/ is not downloaded with the results: the provenance of the
+    # transform that produced these numbers has to travel with them.
     norm_all = {}
     for seed in seeds:
         train_rows = manifest[(manifest.seed == seed) & (manifest.split == "train")]
@@ -158,6 +161,7 @@ def main() -> None:
         print(f"seed {seed} norm: mean={st['mean']:.4f} std={st['std']:.4f} "
               f"from {st['n_values']:,} training samples", flush=True)
     NORM_PATH.write_text(json.dumps(norm_all, indent=2), encoding="utf-8")
+    (out_dir / "norm_stats.json").write_text(json.dumps(norm_all, indent=2), encoding="utf-8")
 
     rows = []
     for seed in seeds:

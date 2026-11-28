@@ -21,6 +21,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from importlib import import_module
 from pathlib import Path
 
 import numpy as np
@@ -28,17 +29,21 @@ import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
 WIN = ROOT / "artifacts" / "windows_apnea_ecg"
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 METRIC_KEYS = ("accuracy", "sensitivity", "specificity", "precision", "f1", "roc_auc")
 
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--dir", default=str(ROOT / "artifacts" / "apnea_ecg_arm"
-                                       / "seed42-1337-2024_30s"))
+    ap.add_argument("--dir", default=None,
+                    help="run directory; defaults to "
+                         "artifacts/apnea_ecg_arm/seed42-1337-2024_<duration>s")
     ap.add_argument("--duration", type=int, default=30)
     args = ap.parse_args()
 
-    out = Path(args.dir)
+    # The directory has to follow --duration, otherwise --duration 10 reports the 30 s numbers.
+    out = Path(args.dir) if args.dir else (
+        ROOT / "artifacts" / "apnea_ecg_arm" / f"seed42-1337-2024_{args.duration}s")
     runs = out / "runs"
     if not runs.is_dir():
         raise SystemExit(f"no runs/ directory in {out}")
@@ -89,21 +94,43 @@ def main() -> None:
     if no_sha:
         problems.append(f"{len(no_sha)} runs lack weights_sha256 (old code?)")
 
-    norm_file = WIN / "norm_stats.json"
-    if not norm_file.exists():
-        problems.append("norm_stats.json missing")
-    else:
-        norm = json.loads(norm_file.read_text(encoding="utf-8"))
-        for r in rows:
-            key, dur = str(int(r["seed"])), f"{args.duration}s"
-            st = norm.get(key, {}).get(dur, {}).get("Apnea-ECG", {}).get("ecg")
-            if not st:
-                problems.append(f"no norm stats for seed {key} {dur}")
-            elif not st.get("n_values"):
-                problems.append(f"norm stats seed {key} {dur} have no sample count")
-
-    # 3/4. split isolation and test cohort, recomputed from the manifest
+    # Prefer the copy that travels with the run. The runner used to write it only to a shared
+    # path under artifacts/windows_apnea_ecg/, which is not part of a downloaded result, so the
+    # provenance was missing from the artefact even though the numbers were fine.
+    #
+    # If neither copy exists, recompute it from the tracked window manifest with the same
+    # function the runner used. The statistics are a deterministic function of the training
+    # windows, so a recomputation is a real check rather than a substitute: it proves the
+    # transform is derivable from the tracked data. It is reported as a recomputation, not as
+    # an original file.
     manifest = pd.read_csv(WIN / f"windows_{args.duration}s.csv", low_memory=False)
+    norm_file = out / "norm_stats.json"
+    norm = None
+    if norm_file.exists():
+        norm = json.loads(norm_file.read_text(encoding="utf-8"))
+    elif (WIN / "norm_stats.json").exists():
+        norm = json.loads((WIN / "norm_stats.json").read_text(encoding="utf-8"))
+        print(f"note: run-local norm_stats.json absent, using {WIN / 'norm_stats.json'}")
+    else:
+        print("note: norm_stats.json absent from the artefact; recomputing from the tracked "
+              "window manifest with the runner's own fit_norm()")
+        arm = import_module("30_run_apnea_ecg_arm")
+        norm = {}
+        for seed in sorted(df.seed.unique()):
+            tr = manifest[(manifest.seed == seed) & (manifest.split == "train")]
+            norm[str(int(seed))] = {f"{args.duration}s": arm.fit_norm(tr, args.duration)}
+            st = norm[str(int(seed))][f"{args.duration}s"]["Apnea-ECG"]["ecg"]
+            print(f"  seed {seed}: mean={st['mean']:.4f} std={st['std']:.4f} "
+                  f"from {st['n_values']:,} training samples")
+
+    for r in rows:
+        key, dur = str(int(r["seed"])), f"{args.duration}s"
+        st = (norm or {}).get(key, {}).get(dur, {}).get("Apnea-ECG", {}).get("ecg")
+        if not st:
+            problems.append(f"no norm stats for seed {key} {dur}, and they could not be "
+                            f"recomputed")
+        elif not st.get("n_values"):
+            problems.append(f"norm stats seed {key} {dur} have no sample count")
     for seed in sorted(df.seed.unique()):
         sub = manifest[manifest.seed == seed]
         splits = {s: set(g.subject_id) for s, g in sub.groupby("split")}

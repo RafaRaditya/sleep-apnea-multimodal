@@ -1127,6 +1127,15 @@ test, serta reproduksi angka seed 42 30 s yang sudah di-commit dengan nilai iden
     `clip_per_record` pada `resp_only` seluruhnya berasal dari seed 42, jadi belum boleh
     diklaim. SD internal baseline sendiri 0,072 (`proposed`) dan 0,176 (`resp_only`); selisih
     lebih kecil dari itu tidak bisa dibedakan dari noise dengan n = 3.
+17. **Pooled AUC pada test beberapa subjek menipu — ini contoh paling tajamnya.** Pada lengan
+    Apnea-ECG 30 s, seed 1337 memberi pooled AUC 0,782 sementara rata-rata AUC **per subjek**
+    hanya 0,380. Artinya pooled AUC terutama mengukur pemisahan antar subjek (skor rata-rata
+    subjek berat vs ringan), bukan pemisahan apnea di dalam satu rekaman. Model yang selalu
+    memberi skor tinggi ke subjek berat dan rendah ke subjek ringan akan mendapat pooled AUC
+    tinggi walau tidak berguna per pasien. Satu subjek bisa menggeser angka: pada seed 42,
+    membuang subjek terburuk menaikkan pooled dari 0,583 ke 0,795, membuang yang terbaik
+    menurunkannya ke 0,475. **Selalu laporkan pooled dan per subjek berdampingan**, dan jangan
+    membandingkan model hanya dari pooled ketika test-nya sedikit subjek. Lihat Tahap 7f.
 
 ---
 
@@ -1139,62 +1148,90 @@ test, serta reproduksi angka seed 42 30 s yang sudah di-commit dengan nilai iden
 | 6 | Prediksi test dengan model beku + 6 metrik | **selesai** — seed 42, 10 s, test dibaca sekali (lihat Tahap 6) |
 | 7e | Eksperimen 4: konfigurasi dataset (single/combined/LODO) | **kode siap, belum dijalankan** — kohort sudah didefinisikan dan dijaga; butuh 72 run (lihat Tahap 7e) |
 | 7 | Analisis komparatif: 4 eksperimen, multi-seed, bootstrap subjek, ablation | **sebagian** — Eksperimen 1, 2, dan 3 selesai (3/3 sah). Eksperimen 4 kodenya siap, belum dijalankan |
-| opsional | Lengan ECG-only Apnea-ECG terpisah (disetujui dosen) | **data + kode siap, belum dijalankan** — cache 70 record, split, runner, verifier (lihat Tahap 7f) |
+| opsional | Lengan ECG-only Apnea-ECG terpisah (disetujui dosen) | **selesai** (28 Nov, T4): 30 s 0,680 ± 0,100 · 10 s 0,660 ± 0,108, tapi rapuh per subjek — lihat Tahap 7f |
 
 ---
 
-### Tahap 7f — Lengan ECG-only Apnea-ECG (DATA + KODE SIAP, BELUM DIJALANKAN)
+### Tahap 7f — Lengan ECG-only Apnea-ECG (DIJALANKAN 28 Nov 2026, T4)
 
-**Kenapa ada.** Apnea-ECG tidak punya kanal respirasi, jadi ia ditolak dari jalur multimodal
-(keputusan audit #1). Dosen menyetujui lengan ECG-only terpisah, dan lengan itu yang disiapkan.
+**Status: terpisah dan opsional, sesuai persetujuan dosen.** Lengan ini **bukan** bagian dari
+empat eksperimen utama paper. Apnea-ECG tidak punya kanal respirasi, jadi ia ditolak dari jalur
+multimodal (keputusan audit #1), dan dosen menyetujui jalur ECG-only terpisah. Jangan
+menempatkan angkanya di tabel yang sama dengan hasil multimodal.
 
-**Data yang sudah diproses (bukan rencana):**
+**Dijalankan:** 6 run (3 seed × 2 durasi), `device=cuda`, `ecg_only` saja. Verifier
+`31_verify_apnea_ecg_arm.py` PASS untuk kedua durasi.
+
+| Durasi | seed 42 | seed 1337 | seed 2024 | mean ± SD |
+|---|---|---|---|---|
+| 30 s | 0,5828 | 0,7823 | 0,6740 | **0,6797 ± 0,0999** |
+| 10 s | 0,5801 | 0,7831 | 0,6161 | **0,6598 ± 0,1083** |
+
+Val AUC jauh lebih tinggi (30 s: 0,869 / 0,769 / 0,845). Gap val-vs-test ini bukan kebetulan:
+lihat analisis per subjek di bawah.
+
+**Kenapa angka pooled di atas tidak boleh dibaca sebagai performa model.** Analisis per subjek
+dan leave-one-subject-out mengungkap tiga hal:
+
+1. **Beberapa subjek test hanya punya satu kelas**, sehingga AUC-nya tak terdefinisi: `c04` dan
+   `x04` (seed 42), `x29` (seed 1337). Ini konsekuensi grup `c` yang kontrol sehat (0,3% positif).
+   Pooled AUC menutupi hal ini karena tetap terdefinisi di level gabungan.
+2. **Satu subjek bisa menggeser angka sangat jauh.** Pada seed 42 (30 s), membuang subjek
+   terburuk menaikkan pooled AUC dari 0,583 ke **0,795** (+0,212); membuang yang terbaik
+   menurunkannya ke **0,475** (−0,108). Rentang LODO 0,475–0,795 pada satu seed, padahal ini
+   satu model dan satu split.
+3. **Rata-rata AUC per subjek jauh di bawah pooled** pada dua dari tiga seed: seed 1337 memberi
+   mean per subjek 0,380 sementara pooled 0,782. Artinya pooled AUC di situ ditopang oleh
+   perbedaan skor *antar* subjek, bukan kemampuan memisahkan apnea di dalam subjek. Ini pola
+   yang sama dengan masalah kalibrasi lintas subjek yang sudah tercatat untuk model multimodal.
+
+Subjek dengan prevalensi tertinggi justru paling buruk: `a04` (92% positif) mendapat AUC 0,140
+(seed 42, 30 s) dan 0,306 (seed 2024), sementara subjek kontrol `x04`/`x29` (0% positif) tidak
+punya AUC. Jadi model gagal justru pada rekaman yang paling banyak apnea-nya.
+
+**Kesimpulan yang jujur:** lengan ini menunjukkan ECG saja **tidak cukup** untuk klasifikasi
+apnea pada Apnea-ECG di bawah protokol ini — pooled AUC 0,66–0,68 dengan SD 0,10, dan tanpa
+stabilitas per subjek. Jangan menulis "ECG-only mencapai 0,68" tanpa menyertakan bahwa
+rata-rata per subjek 0,38–0,67 dan rentang LODO selebar 0,32.
+
+**Cacat provenance yang ditemukan dan diperbaiki saat verifikasi.** `norm_stats.json` awalnya
+ditulis hanya ke direktori bersama `artifacts/windows_apnea_ecg/`, yang **tidak** ikut saat
+hasil diunduh, sehingga artefak tidak membawa bukti transformasi yang dipakai. Lebih buruk,
+file bersama yang ter-commit itu sisa smoke test: hanya seed 42 & 1337, hanya 30 s. Sudah
+diperbaiki: runner kini menulis salinan ke direktori run, file bersama diregenerasi lengkap
+(3 seed × 2 durasi), dan verifier jatuh ke rekonstruksi dari manifest training bila salinan
+tidak ada — dilaporkan sebagai rekonstruksi, bukan sebagai file asli.
+
+**Data yang sudah diproses:**
 
 | | |
 |---|---|
-| Record dasar | **70** — 16 id turunan (`aNNr`, `aNNer`) dibuang karena bukan subjek independen; melatih di parent dan menguji di turunannya adalah kebocoran |
+| Record dasar | **70** — 16 id turunan (`aNNr`, `aNNer`) dibuang karena bukan subjek independen |
 | Total durasi | **573,7 jam** (rata-rata 8,20 ± 0,54 jam) |
-| Label | per **menit**, simbol `A`/`N`; pooled positif **38,07%** (cocok dengan audit: 13.064 A dari 34.313 menit) |
-| Cakupan anotasi | 99,69%; 8 record < 99%, total celah hanya **107,7 menit** (0,31% sinyal) |
-| Grup klinis | a = 20 record (62% positif), b = 5 (10,8%), c = 10 (**0,3%**, kontrol sehat), x = 35 (36,7%) |
+| Label | per **menit**, `A`/`N`; pooled positif **38,07%** (cocok audit: 13.064 A dari 34.313) |
+| Cakupan anotasi | 99,69%; 8 record < 99%, total celah **107,7 menit** (0,31%) |
+| Grup klinis | a = 20 (62% positif), b = 5 (10,8%), c = 10 (**0,3%**, kontrol), x = 35 (36,7%) |
 
-Verifikasi bahwa angka itu bukan artefak: `a01` memang 96,1% apnea, `c01` 0% (kontrol). Jadi
-sebaran tinggi yang terlihat di dua record pertama bukan bug label.
+Diverifikasi bukan artefak label: `a01` memang 96,1% apnea, `c01` 0% (kontrol).
 
-**Pemisahan yang disengaja.** Cache sinyal dan window Apnea-ECG berada di
-`artifacts/signals_apnea_ecg/` dan `artifacts/windows_apnea_ecg/`, **bukan** di `signals/` atau
-`windows/`. Kalau tercampur, record ECG-only bisa masuk run multimodal atau combined tanpa
-terlihat. Cache `.npy` (~788 MB) tidak di-commit; metadata dan window manifest di-commit.
+**Pemisahan yang disengaja.** Cache sinyal dan window ada di `artifacts/signals_apnea_ecg/` dan
+`artifacts/windows_apnea_ecg/`, **bukan** di `signals/` atau `windows/`, supaya record ECG-only
+tidak bisa masuk run multimodal atau combined tanpa terlihat. Cache `.npy` (~788 MB) tidak
+di-commit.
 
-**Hanya `ecg_only`, dan alasannya.** `proposed` dan `simple_fusion` butuh input respirasi.
-Memberi mereka kanal palsu akan menghasilkan angka yang tampak sebanding dengan tabel multimodal
-padahal bukan, dan itu persis jenis klaim yang harus dihindari. Runner menolak model itu dengan
-pesan eksplisit. Untuk slot respirasi yang tidak terpakai, dataset mengembalikan array nol dan
-statistik normalisasi identitas (mean 0, std 1). Sudah diuji bahwa ini tidak mempengaruhi hasil:
-logits `ecg_only` identik ketika input respirasi diisi nol maupun noise 100×.
-
-**Normalisasi** di-fit hanya dari window training lengan ini, per seed dan durasi, disimpan di
-`artifacts/windows_apnea_ecg/norm_stats.json`. Memakai statistik multimodal akan salah: kohort
-berbeda, dan aturan paper adalah statistik training saja.
-
-**Protokol sama seperti eksperimen lain:** early stopping dan threshold hanya dari validation,
-test dibaca sekali per seed dengan threshold beku, enam metrik, plus AUC per subjek.
+**Hanya `ecg_only`.** `proposed` dan `simple_fusion` butuh input respirasi; memberi mereka kanal
+palsu akan menghasilkan angka yang tampak sebanding dengan tabel multimodal padahal bukan.
+Runner menolak model itu eksplisit. Slot respirasi diisi array nol dan norm identitas, dan sudah
+diuji tidak mempengaruhi logits (noise 100× pun identik).
 
 **Tiga batas yang wajib ikut pada setiap angka lengan ini:**
 1. **Label per menit**, lebih kasar dari aturan epoch 30 s PSG. Window mewarisi label menit
    tempat ia mulai. Ini weak label.
-2. **Test hanya 10 subjek**, jadi satu record bisa menopang metrik.
+2. **Test hanya 10 subjek**, sehingga satu record bisa menopang metrik — terbukti di atas.
 3. **Tidak sebanding dengan tabel multimodal**: kohort berbeda, satu kanal, label per menit.
-   Jangan menaruh AUC lengan ini di samping 0,74 `resp_only` seolah pengukuran yang sama.
+   Jangan menaruh AUC lengan ini di samping 0,74 `resp_only` multimodal seolah pengukuran sama.
 
-**Bundle Colab.** Zip penuh kini **1,49 GB** (bertambah ~855 MB dari cache Apnea-ECG), dan itu
-membuat upload ulang menyakitkan. Karena itu ada `--apnea-only`: `research_cache_apnea.zip`
-**736 MB**, berisi scripts, config, dan cache lengan ini saja.
-
-**Penjagaan:** `31_verify_apnea_ecg_arm.py` memeriksa artefak — hanya `ecg_only`, statistik
-normalisasi dari training, tidak ada subjek di dua split, kohort test cocok manifest, dan
-`weights_sha256` ada. Diuji dengan empat kasus: artefak asli PASS; model non-ECG, provenance
-hilang, dan kohort test salah semuanya FAIL.
+---
 
 ---
 
