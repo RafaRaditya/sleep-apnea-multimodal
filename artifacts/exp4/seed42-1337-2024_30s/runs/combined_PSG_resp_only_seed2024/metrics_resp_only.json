@@ -1,0 +1,113 @@
+{
+  "model": "resp_only",
+  "params": 81346,
+  "duration_s": 30,
+  "seed": 2024,
+  "weights_sha256": "3ac2d0236ed2d03604c7d58c6b89beed472887d6939df16b9358a5dda6625f62",
+  "train_windows": 38901,
+  "train_subjects": 26,
+  "val_windows": 4793,
+  "val_subjects": 6,
+  "best_epoch": 2,
+  "best_val_loss": 0.4921,
+  "epochs_run": 5,
+  "history": [
+    {
+      "epoch": 1,
+      "train_loss": 0.5915,
+      "val_loss": 0.5114,
+      "lr": 0.000997,
+      "train_s": 17.0,
+      "val_s": 1.3,
+      "weights_sha256": "e1a6279ba30ff73c6fe1dda78542f8ec5d6427dcc7fdad7162ee383544bd398b"
+    },
+    {
+      "epoch": 2,
+      "train_loss": 0.5415,
+      "val_loss": 0.4921,
+      "lr": 0.000963,
+      "train_s": 16.8,
+      "val_s": 1.3,
+      "weights_sha256": "3ac2d0236ed2d03604c7d58c6b89beed472887d6939df16b9358a5dda6625f62"
+    },
+    {
+      "epoch": 3,
+      "train_loss": 0.527,
+      "val_loss": 0.4976,
+      "lr": 0.000895,
+      "train_s": 17.0,
+      "val_s": 1.9,
+      "weights_sha256": "3462d060ac9ed196e7c2a1aad1f20573d98e2e3afa20bb1a453896c16a1c247c"
+    },
+    {
+      "epoch": 4,
+      "train_loss": 0.5202,
+      "val_loss": 0.4956,
+      "lr": 0.000796,
+      "train_s": 17.3,
+      "val_s": 1.2,
+      "weights_sha256": "c2a77e4f6f4840fe89ce3632e467d86f2ef3cac9c1dc854a9de18a198b58933f"
+    },
+    {
+      "epoch": 5,
+      "train_loss": 0.5094,
+      "val_loss": 0.5255,
+      "lr": 0.000675,
+      "train_s": 16.5,
+      "val_s": 1.2,
+      "weights_sha256": "bf1c9df079edd5127516c5a994e6d1cd4c9b28176f729bbc503ed3d76caf06d0"
+    }
+  ],
+  "class_weights": [
+    0.6112,
+    2.7492
+  ],
+  "threshold": 0.585,
+  "threshold_val_f1": 0.4535,
+  "val_overall": {
+    "accuracy": 0.8245,
+    "sensitivity": 0.5684,
+    "specificity": 0.8622,
+    "precision": 0.3773,
+    "f1": 0.4535,
+    "roc_auc": 0.807,
+    "tp": 349,
+    "tn": 3603,
+    "fp": 576,
+    "fn": 265,
+    "n": 4793,
+    "positives": 614
+  },
+  "val_by_dataset": {
+    "MIT-BIH_PSG": {
+      "accuracy": 0.7051,
+      "sensitivity": 0.6596,
+      "specificity": 0.7253,
+      "precision": 0.5156,
+      "f1": 0.5788,
+      "roc_auc": 0.7505,
+      "tp": 281,
+      "tn": 697,
+      "fp": 264,
+      "fn": 145,
+      "n": 1387,
+      "positives": 426
+    },
+    "UCDDB": {
+      "accuracy": 0.8732,
+      "sensitivity": 0.3617,
+      "specificity": 0.903,
+      "precision": 0.1789,
+      "f1": 0.2394,
+      "roc_auc": 0.7399,
+      "tp": 68,
+      "tn": 2906,
+      "fp": 312,
+      "fn": 120,
+      "n": 3406,
+      "positives": 188
+    }
+  },
+  "inference_ms_per_window": 0.25,
+  "checkpoint": "artifacts/exp4/seed42-1337-2024_30s/runs/combined_PSG_resp_only_seed2024/checkpoints/resp_only.pt"
+}

@@ -1,0 +1,99 @@
+{
+  "model": "resp_only",
+  "params": 81346,
+  "duration_s": 30,
+  "seed": 42,
+  "weights_sha256": "8bdde43936a63876fa60d7bfdd3e27e4d943d3b285913993f07819c5f75a3b69",
+  "train_windows": 26622,
+  "train_subjects": 16,
+  "val_windows": 3303,
+  "val_subjects": 4,
+  "best_epoch": 2,
+  "best_val_loss": 0.4483,
+  "epochs_run": 5,
+  "history": [
+    {
+      "epoch": 1,
+      "train_loss": 0.5881,
+      "val_loss": 0.5731,
+      "lr": 0.000997,
+      "train_s": 10.6,
+      "val_s": 1.4,
+      "weights_sha256": "08fda68c258a3f266c38246d4d65103e3909cb021a06f714ba32fb0012220bf1"
+    },
+    {
+      "epoch": 2,
+      "train_loss": 0.536,
+      "val_loss": 0.4483,
+      "lr": 0.000963,
+      "train_s": 11.5,
+      "val_s": 0.8,
+      "weights_sha256": "8bdde43936a63876fa60d7bfdd3e27e4d943d3b285913993f07819c5f75a3b69"
+    },
+    {
+      "epoch": 3,
+      "train_loss": 0.4987,
+      "val_loss": 0.4697,
+      "lr": 0.000895,
+      "train_s": 12.1,
+      "val_s": 0.8,
+      "weights_sha256": "d39b356c319b49495fc7406ef341231d6b7eac533dea1b4ed8835d0d8bba3016"
+    },
+    {
+      "epoch": 4,
+      "train_loss": 0.4878,
+      "val_loss": 0.5226,
+      "lr": 0.000796,
+      "train_s": 11.9,
+      "val_s": 0.8,
+      "weights_sha256": "4b7c735845c5190d593e43b5ee4c506867862921b4045e33b50559197214ec66"
+    },
+    {
+      "epoch": 5,
+      "train_loss": 0.4745,
+      "val_loss": 0.4703,
+      "lr": 0.000675,
+      "train_s": 11.8,
+      "val_s": 0.9,
+      "weights_sha256": "b1039d418c7019f33d5a916840df370bde4dbf048c9259600186f1540a2cf67d"
+    }
+  ],
+  "class_weights": [
+    0.5732,
+    3.9173
+  ],
+  "threshold": 0.735,
+  "threshold_val_f1": 0.1781,
+  "val_overall": {
+    "accuracy": 0.9273,
+    "sensitivity": 0.1793,
+    "specificity": 0.9617,
+    "precision": 0.1769,
+    "f1": 0.1781,
+    "roc_auc": 0.7099,
+    "tp": 26,
+    "tn": 3037,
+    "fp": 121,
+    "fn": 119,
+    "n": 3303,
+    "positives": 145
+  },
+  "val_by_dataset": {
+    "UCDDB": {
+      "accuracy": 0.9273,
+      "sensitivity": 0.1793,
+      "specificity": 0.9617,
+      "precision": 0.1769,
+      "f1": 0.1781,
+      "roc_auc": 0.7099,
+      "tp": 26,
+      "tn": 3037,
+      "fp": 121,
+      "fn": 119,
+      "n": 3303,
+      "positives": 145
+    }
+  },
+  "inference_ms_per_window": 0.245,
+  "checkpoint": "artifacts/exp4/seed42-1337-2024_30s/runs/single_UCDDB_resp_only_seed42/checkpoints/resp_only.pt"
+}

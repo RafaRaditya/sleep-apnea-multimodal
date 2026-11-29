@@ -44,12 +44,17 @@ Ditulis 24 November 2026.
 | Eksperimen paper | Status | Catatan |
 |---|---|---|
 | **Eksperimen 3 ulang** — ablation preprocessing | **selesai & sah (28 Nov, T4)** | Baseline mereproduksi Eksperimen 2 dalam batas noise. Clipping tidak membantu `proposed`; filter berperan besar. Detail + batas tafsir: `LOG_KERJA.md` Tahap 7d-2 |
-| **Eksperimen 4** — single- vs combined-dataset training, LODO 2 arah | **kode siap, belum dijalankan** | Kohort sudah didefinisikan dan dijaga `check_isolation()`. LODO punya penyimpangan protokol terdokumentasi: normalisasi per rekaman di sisi held-out. Rincian di bagian "Eksperimen 4" di bawah |
+| **Eksperimen 4** — single- vs combined-dataset training, LODO 2 arah | **selesai** (28 Nov, T4) | 36 checkpoint (72 sel), verifier PASS. LODO − single per subjek: PSG +0,055, UCDDB −0,079 (pooled: +0,124 / −0,044) — arahnya mengikuti ukuran kohort. Justifikasi pengecualian normalisasi lama terbantah; rincian di bagian "Eksperimen 4" di bawah |
 | Lengan ECG-only Apnea-ECG | **selesai (28 Nov, T4), terpisah & opsional** | 30 s 0,680 ± 0,100 · 10 s 0,660 ± 0,108. Rapuh per subjek: pada seed 1337 pooled 0,782 tetapi rata-rata per subjek hanya 0,380. Rincian di bagian "Lengan Apnea-ECG" |
 
 ### Persis di titik mana kita berhenti
 
-Eksperimen 1, 2, dan **3** selesai dan sah.
+Eksperimen 1, 2, **3**, dan **4** selesai dan sah.
+
+Eksperimen 4 dijalankan 28 November di T4 dan lulus `scripts/27_verify_exp4.py` (72 sel, 36
+checkpoint, tidak ada subjek bocor, semua membawa `weights_sha256`). Hasil dan batas tafsirnya di
+bagian 3b di atas serta `LOG_KERJA.md` Tahap 7e. Ringkasnya: LODO − single PSG +0,124, UCDDB
+−0,044, dan arahnya mengikuti ukuran kohort (r=+0,631), bukan transfer lintas dataset.
 
 Eksperimen 3 dijalankan ulang 28 November di T4 setelah bug seed dan non-determinisme CUDA
 diperbaiki. `scripts/25_verify_ablation.py` lulus: 30 direktori run, tidak ada smoke, dan
@@ -142,7 +147,11 @@ artefaknya dari kode lama.
 
 ---
 
-## 3b. Eksperimen 4 — definisi kohort (keputusan yang sudah diambil, belum dijalankan)
+## 3b. Eksperimen 4 — hasil dan keputusan (DIJALANKAN 28 Nov 2026, T4)
+
+**Status: selesai.** 72 sel, tetapi hanya **36 checkpoint** — `combined_PSG` ≡ `combined_UCDDB`
+dan `lodo_x` ≡ `single` cerminnya. Verifier `27_verify_exp4.py` **PASS**. Angka lengkap di
+`LOG_KERJA.md` Tahap 7e.
 
 Masalah yang harus diselesaikan sebelum run: tiga konfigurasi paper (Sec. 3.1) mengubah
 **komposisi kohort training**, jadi perbandingan naif mencampur "harmonisasi membantu" dengan
@@ -154,20 +163,33 @@ Masalah yang harus diselesaikan sebelum run: tiga konfigurasi paper (Sec. 3.1) m
 | `combined` | kedua dataset | subjek test dataset target |
 | `lodo` | dataset lain saja | subjek test dataset target |
 
-Untuk tiap target (UCDDB, PSG) dan 4 model: 2 × 3 × 4 = 24 sel per seed, **72 run** untuk 3 seed
+Untuk tiap target (UCDDB, PSG) dan 4 model: 2 × 3 × 4 = 24 sel per seed, **72 sel** untuk 3 seed
 pada 30 s. `combined` **dilatih ulang**, tidak memakai Eksperimen 2, supaya perangkatnya sama.
 
-**Penyimpangan protokol yang wajib ikut dilaporkan — LODO normalisasi.** Statistik normalisasi
-dibuat per dataset (Stage 3b-1). Skala respirasi berbeda **31,7×** antara UCDDB (std 5,04) dan PSG
-(std 0,16). Kalau statistik dataset training diterapkan ke dataset held-out, hanya **11,1%**
-sampel respirasi UCDDB yang tersisa di dalam clip ±5σ — sisanya diratakan. Artinya LODO akan
-mengukur clipping, bukan model. Karena itu sisi held-out LODO memakai mean/std **per rekaman**.
-Tidak memakai label dan tidak memakai statistik lintas rekaman, dan training tidak pernah
-melihat dataset held-out itu. Ini tetap penyimpangan dari protokol beku, dan sudah diukur, bukan
-diasumsikan.
+**Koreksi penting — justifikasi pengecualian normalisasi LODO ternyata keliru.** Artefak 28 Nov
+memakai mean/std **per rekaman** di sisi test LODO, dengan alasan: kalau statistik dataset training
+diterapkan ke dataset held-out, hanya 11,1% sampel respirasi UCDDB yang lolos clip ±5σ, jadi LODO
+akan mengukur clipping. Angka itu benar secara aritmetika tetapi premisnya salah:
+`08_dataset.py` mengindeks statistik per **dataset milik baris itu** (`self.norm[row.dataset]`),
+bukan per dataset training. Diukur pada window test UCDDB seed 42, statistik yang benar-benar
+dipakai memotong **0,00%** sampel (skenario lintas-dataset hipotetis: 85,06%).
 
-**Batas yang tetap ada:** menambah dataset mengubah ukuran dan komposisi kohort, jadi hasilnya
-tidak mengisolasi efek harmonisasi murni. Paper menyatakan hal yang sama di Sec. 3.1.
+Karena itu LODO **dilaporkan pada protokol beku** (`lodo_frozen`), sehingga ketiga konfigurasi
+memakai satu protokol normalisasi dan `lodo − single` = efek kohort saja. Tidak perlu training
+ulang: score ulang checkpoint yang sama ada di `scripts/32_exp4_norm_decomposition.py` →
+`exp4_norm_decomposition.csv`. Efek normalisasi kecil dan tidak signifikan (|Δ| mean 0,0257; uji
+tanda p=0,152 dan p=0,064), dan arah temuan tidak berubah. Flag `--lodo-norm` sekarang default
+`frozen`; `per_record` disediakan untuk mereproduksi artefak lama.
+
+**Batas yang tetap ada:** menambah dataset mengubah ukuran **dan** komposisi kohort. Angka acuan
+adalah **per subjek**: LODO − single PSG **+0,055**, UCDDB **−0,079**; pooled memberi +0,124 dan
+−0,044, hampir dua kali lipat di PSG. Arah efek mengikuti ukuran kohort: LODO menambah 14.323
+window untuk PSG dan menguranginya untuk UCDDB; r=+0,631 antara Δ AUC dan Δ window training. Jadi
+hasilnya bukan isolasi harmonisasi murni.
+
+**Atribusi:** paper **tidak** menyatakan caveat kohort ini di Sec. 3.1 — Sec. 3.1 hanya memuat
+konfigurasi (i)–(iii) dan variabel terkontrol. Kalimat "harmonization alone" di Sec. 2 merujuk
+penelitian lain [27]. Caveat kohort berasal dari `Konteks_Penelitian_Sleep_Apnea.md` baris 81.
 
 **Cara menjalankan:**
 
@@ -401,25 +423,22 @@ Total 10 s yang sudah selesai: ±11 jam.
 | # | Pertanyaan | Kenapa penting |
 |---|---|---|
 | 1 | ~~Berapa seed untuk 30 s~~ | **Terjawab** — 3 seed, 4 model, selesai (Tahap 7c) |
-| 2 | ~~Apakah preprocessing diperbaiki dulu~~ | **Terjawab sebagian** — ablation dijalankan, tapi protokolnya belum stabil; perbaiki determinisme dulu |
-| 3 | Kohort pembanding untuk Eksperimen 4 | Tanpa ini, klaim efek harmonisasi tidak bisa dipisahkan dari perubahan komposisi cohort |
+| 2 | ~~Apakah preprocessing diperbaiki dulu~~ | **Terjawab** — ablation dijalankan dua kali; sweep 28 Nov sah dan `baseline` mereproduksi Exp 2 dalam batas noise |
+| 3 | ~~Kohort pembanding untuk Eksperimen 4~~ | **Terjawab** — semua config dinilai pada subjek test yang sama; hasil di Tahap 7e. Yang **belum** terjawab: memisahkan efek harmonisasi dari ukuran kohort, dan itu tidak bisa dengan data ini |
 | 4 | Apakah ablation pakai arsitektur `proposed` saja atau juga baseline | **Terjawab** — `proposed` + `resp_only` dipakai |
 | 5 | Durasi mana yang jadi konfigurasi utama untuk Eksperimen 3 dan 4 | **Terjawab** — 30 s, karena 10 s meremehkan model fusion |
-| 6 | ~~Determinisme training~~ | **Terjawab** — `set_determinism()` + SDPA dipaksa ke backend `math` + RNG state di resume. CPU identik sampai hash bobot; CUDA sudah diperbaiki tapi **belum diverifikasi ulang** |
+| 6 | ~~Determinisme training~~ | **Terjawab** — `set_determinism()` + SDPA dipaksa ke backend `math` + RNG state di resume. CPU identik sampai hash bobot; CUDA sudah diperbaiki dan dipakai di sweep 28 Nov |
 | 7 | Pembanding Eksperimen 3 | **Terjawab** — `baseline` di perangkat yang sama (T4). Eksperimen 2 seed 42/1337 berjalan di CPU, jadi perbandingan lintas perangkat tidak sah |
 
-**Rekomendasi saya (belum dijalankan):** jalankan sweep ulang apa adanya, kodenya sudah benar.
+**Rekomendasi saya (sudah dijalankan semua, 28 Nov):** sweep ulang Exp 3 dan Exp 4 selesai di T4
+dan lulus verifier masing-masing. Yang tersisa hanyalah keputusan penulisan:
 
-1. Jalankan `24_determinism_check.py` di Colab T4 dulu (belum pernah: laptop tidak punya CUDA).
-   Kalau hasilnya tidak identik, jangan lanjut — perbaiki dulu, karena di GPU angka ablation
-   tetap tidak bisa ditafsirkan.
-2. Setelah determinisme GPU terbukti, jalankan ulang 5 arm × 2 model × 3 seed lewat
-   `notebooks/colab_ablation_30s.ipynb`. Guard `check_split_isolation()` akan menghentikan run
-   kalau bug lama muncul lagi.
-3. Bandingkan `baseline` dengan Eksperimen 2 hanya bila perangkatnya sama; kalau tidak, pakai
-   `baseline` GPU sebagai acuan dan nyatakan beda perangkat di batasan.
-4. Kalau reproduksi tetap tidak tercapai meski deterministik, naikkan jumlah seed alih-alih
-   menafsirkan selisih kecil.
+1. Angka acuan Eksperimen 4 adalah **per subjek** (PSG +0,055, UCDDB −0,079), bukan pooled
+   (+0,124 / −0,044). Pooled menopang efek hampir dua kali lipat; lihat jebakan #3 di bawah.
+2. Jangan klaim harmonisasi membantu. Arah efek mengikuti ukuran kohort (r=+0,631), dan uji tanda
+   seed-level tidak signifikan (p=0,250).
+3. Kalau butuh pemisahan yang benar antara harmonisasi dan ukuran kohort, itu perlu desain baru
+   (misalnya menyamakan ukuran kohort antar config). Belum dikerjakan dan di luar cakupan UTS.
 
 Catatan: `cache_size=8` di loader ablation sudah diperbaiki menjadi 64, jadi run ulang akan
 jauh lebih cepat (sebelumnya 112 detik/epoch di GPU, seharusnya 14–24 detik).

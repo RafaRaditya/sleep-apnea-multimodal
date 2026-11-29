@@ -22,18 +22,24 @@ two seeds on CPU and one on a T4; comparing it against a fresh GPU run would con
 with cohort. LODO additionally reports an all-subjects evaluation, since it has the whole
 held-out dataset available, but that row has a different test set and is reported separately.
 
-Normalisation, and a real incompatibility in the frozen protocol
----------------------------------------------------------------
-Norm stats are computed per dataset (Stage 3b-1). The respiration scale differs by 31.7x
-between UCDDB (std 5.04) and MIT-BIH PSG (std 0.16). Applying the training dataset's stats
-to a held-out dataset therefore clips almost everything: measured on 30 s windows, only
-11.1% of UCDDB respiration samples survive a +/-5 sigma clip under PSG statistics. LODO would
-be measuring the clipping, not the model.
+Normalisation -- a departure that turned out to be unnecessary
+--------------------------------------------------------------
+Norm stats are computed per dataset (Stage 3b-1), and the respiration scale differs by 31.7x
+between UCDDB (std 5.04) and MIT-BIH PSG (std 0.16).
 
-So for LODO the held-out (test) records use their own per-record mean and std. That uses no
-labels and no cross-record information, and it is the same transform as the `norm_per_record`
-ablation arm. It is a stated departure from the frozen protocol, and it applies only to the
-test side of LODO -- training never sees the held-out dataset at all.
+This script originally switched LODO's test side to per-record mean/std, on the reasoning that
+applying the training dataset's stats to the held-out dataset would clip almost everything (only
+11.1% of UCDDB respiration samples surviving a +/-5 sigma clip under PSG statistics). That
+arithmetic is right but the premise is wrong: `08_dataset.py` indexes the stats by the DATASET OF
+THE ROW (`self.norm[row.dataset][modality]`), never by the training dataset. Measured on the
+UCDDB test windows (seed 42, 2,507,925 samples), the statistics actually applied clip 0.00% of
+respiration samples; the hypothetical cross-dataset case would clip 85.06%.
+
+So `--lodo-norm frozen` is the default: the held-out side uses the same frozen per-dataset stats
+as `single` and `combined`, and all three configurations share one normalisation protocol. That
+makes `lodo - single` a cohort effect only. `--lodo-norm per_record` remains available and is what
+produced the delivered 28 Nov artefact; the frozen re-score of those same checkpoints is in
+`exp4_norm_decomposition.csv` (script 32), and the sign of the effect is unchanged.
 
 Validation for early stopping and threshold selection always comes from the training side:
   single/combined -> the target dataset's val split (combined also keeps the other dataset's
@@ -169,7 +175,7 @@ def check_isolation(cell: dict, config: str, target: str, tag: str) -> None:
 def run_cell(config: str, target: str, model_name: str, seed: int, duration: int,
              manifest: pd.DataFrame, norm: dict, out_dir: Path, device: torch.device,
              workers: int, max_epochs: int, patience: int,
-             train_cap: int | None) -> dict:
+             train_cap: int | None, lodo_norm: str = "frozen") -> dict:
     cell = select(config, target, manifest, seed)
     tag = f"{config}_{target}_{model_name}_seed{seed}".replace("MIT-BIH_PSG", "PSG")
     check_isolation(cell, config, target, tag)
@@ -207,7 +213,7 @@ def run_cell(config: str, target: str, model_name: str, seed: int, duration: int
     # Primary test set: the target dataset's standard test split. Identical subjects for
     # single, combined, and lodo, so the only thing that differs is the training cohort.
     stats = None
-    if config == "lodo":
+    if config == "lodo" and lodo_norm == "per_record":
         records = sorted(set(zip(cell["test"].record_id, cell["test"].dataset)))
         stats = abl.record_stats(records, duration, source="main")
 
@@ -231,7 +237,8 @@ def run_cell(config: str, target: str, model_name: str, seed: int, duration: int
     # is never averaged together with the primary row.
     if config == "lodo":
         all_records = sorted(set(zip(cell["test_all"].record_id, cell["test_all"].dataset)))
-        all_stats = abl.record_stats(all_records, duration, source="main")
+        all_stats = (abl.record_stats(all_records, duration, source="main")
+                     if lodo_norm == "per_record" else None)
         all_loader = make_loader(cell["test_all"], norm, duration, device, workers,
                                  stats=all_stats)
         score2, y2, _ = train_mod.score_batches(net, all_loader, device)
@@ -263,6 +270,10 @@ def main() -> None:
     ap.add_argument("--out", default=None)
     ap.add_argument("--train-cap", type=int, default=None,
                     help="smoke testing only: cap training windows")
+    ap.add_argument("--lodo-norm", choices=("frozen", "per_record"), default="frozen",
+                    help="normalisation for LODO's held-out test side. 'frozen' keeps the same "
+                         "per-dataset stats as single/combined (default); 'per_record' "
+                         "reproduces the 28 Nov artefact, whose original justification was wrong")
     args = ap.parse_args()
 
     seeds = [int(s) for s in args.seeds.split(",") if s.strip()]
@@ -301,7 +312,7 @@ def main() -> None:
                           flush=True)
                     row = run_cell(config, target, model_name, seed, args.duration, manifest,
                                    norm, out_dir, device, args.workers, args.max_epochs,
-                                   args.patience, args.train_cap)
+                                   args.patience, args.train_cap, args.lodo_norm)
                     if row.get("stopped_after"):
                         continue
                     row["wall_minutes"] = round((time.perf_counter() - t0) / 60, 2)
@@ -362,10 +373,17 @@ def main() -> None:
         "train_cap": args.train_cap,
         "controlled_comparison": "single, combined and lodo are scored on the same test "
                                  "split of the target dataset; only the training cohort differs",
-        "lodo_normalisation": "held-out side uses per-record mean/std because the frozen "
-                              "per-dataset statistics clip 89% of UCDDB respiration windows "
-                              "under PSG statistics (scale ratio 31.7x). No labels used; "
-                              "training never sees the held-out dataset.",
+        "lodo_normalisation": (
+            "held-out test side uses the same frozen per-dataset statistics as single and "
+            "combined, so all three configurations share one normalisation protocol and "
+            "lodo - single is a cohort effect only"
+            if args.lodo_norm == "frozen" else
+            "DEPARTURE: held-out test side uses per-record mean/std. The justification given "
+            "on 28 Nov (frozen per-dataset stats clipping 89% of UCDDB respiration windows "
+            "under PSG statistics) does not hold -- 08_dataset.py indexes stats by the row's "
+            "own dataset, which clips 0.00% of those samples. Effect is small and not "
+            "significant (|d| mean 0.0257, sign test p=0.064/0.152); see script 32"),
+        "lodo_norm_flag": args.lodo_norm,
         "combined_retrained": "combined is retrained here rather than reused from "
                               "Experiment 2, so device is held constant across the comparison",
         "all_subjects_row": "lodo also reports every subject of the held-out dataset; that "

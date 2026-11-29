@@ -1,0 +1,108 @@
+{
+  "model": "ecg_only",
+  "params": 82306,
+  "duration_s": 30,
+  "seed": 1337,
+  "weights_sha256": "6905e265c4eb7c231f406de28658486db534fb9ca7d0bdcab822649e820a0e8d",
+  "train_windows": 26704,
+  "train_subjects": 16,
+  "val_windows": 3323,
+  "val_subjects": 4,
+  "best_epoch": 3,
+  "best_val_loss": 0.5642,
+  "epochs_run": 6,
+  "history": [
+    {
+      "epoch": 1,
+      "train_loss": 0.6645,
+      "val_loss": 0.5904,
+      "lr": 0.000997,
+      "train_s": 12.4,
+      "val_s": 1.0,
+      "weights_sha256": "504af2fc2a6f16f4c4e583aea9bdc3d69ee126aeee9a9e6c7a43defad60709f0"
+    },
+    {
+      "epoch": 2,
+      "train_loss": 0.5986,
+      "val_loss": 0.6525,
+      "lr": 0.000963,
+      "train_s": 11.8,
+      "val_s": 1.1,
+      "weights_sha256": "555db492d66f53340c0ee12dba9a5da93557e2cd6b7f67f009a1c5088752e929"
+    },
+    {
+      "epoch": 3,
+      "train_loss": 0.5571,
+      "val_loss": 0.5642,
+      "lr": 0.000895,
+      "train_s": 11.1,
+      "val_s": 1.3,
+      "weights_sha256": "6905e265c4eb7c231f406de28658486db534fb9ca7d0bdcab822649e820a0e8d"
+    },
+    {
+      "epoch": 4,
+      "train_loss": 0.5272,
+      "val_loss": 0.6304,
+      "lr": 0.000796,
+      "train_s": 11.0,
+      "val_s": 0.9,
+      "weights_sha256": "9522ab6c52eb1dc202c7bbe891e8ae8aa468d7d48cf73308b385c860ad7695ab"
+    },
+    {
+      "epoch": 5,
+      "train_loss": 0.5106,
+      "val_loss": 0.667,
+      "lr": 0.000675,
+      "train_s": 11.7,
+      "val_s": 0.8,
+      "weights_sha256": "2c232e20bf04fb71c1ffcd627869b5dea57dbb077fa2805286d6c750bebe4c64"
+    },
+    {
+      "epoch": 6,
+      "train_loss": 0.4921,
+      "val_loss": 0.5774,
+      "lr": 0.000541,
+      "train_s": 12.0,
+      "val_s": 0.9,
+      "weights_sha256": "2efa194ec1594114246fdd4318b4fef2f41c86551ad589e026e51da5d22bd4d3"
+    }
+  ],
+  "class_weights": [
+    0.5614,
+    4.5742
+  ],
+  "threshold": 0.485,
+  "threshold_val_f1": 0.2607,
+  "val_overall": {
+    "accuracy": 0.8122,
+    "sensitivity": 0.3833,
+    "specificity": 0.8528,
+    "precision": 0.1975,
+    "f1": 0.2607,
+    "roc_auc": 0.6873,
+    "tp": 110,
+    "tn": 2589,
+    "fp": 447,
+    "fn": 177,
+    "n": 3323,
+    "positives": 287
+  },
+  "val_by_dataset": {
+    "UCDDB": {
+      "accuracy": 0.8122,
+      "sensitivity": 0.3833,
+      "specificity": 0.8528,
+      "precision": 0.1975,
+      "f1": 0.2607,
+      "roc_auc": 0.6873,
+      "tp": 110,
+      "tn": 2589,
+      "fp": 447,
+      "fn": 177,
+      "n": 3323,
+      "positives": 287
+    }
+  },
+  "inference_ms_per_window": 0.251,
+  "checkpoint": "artifacts/exp4/seed42-1337-2024_30s/runs/lodo_PSG_ecg_only_seed1337/checkpoints/ecg_only.pt"
+}

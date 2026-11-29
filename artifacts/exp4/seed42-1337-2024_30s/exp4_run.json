@@ -1,0 +1,33 @@
+{
+  "stage": "7e",
+  "run_at": "2026-11-28 14:12:37",
+  "seeds": [
+    42,
+    1337,
+    2024
+  ],
+  "configs": [
+    "single",
+    "combined",
+    "lodo"
+  ],
+  "targets": [
+    "UCDDB",
+    "MIT-BIH_PSG"
+  ],
+  "models": [
+    "proposed",
+    "ecg_only",
+    "resp_only",
+    "simple_fusion"
+  ],
+  "duration_s": 30,
+  "device": "cuda",
+  "workers": 2,
+  "train_cap": null,
+  "controlled_comparison": "single, combined and lodo are scored on the same test split of the target dataset; only the training cohort differs",
+  "lodo_normalisation": "DEPARTURE, now superseded. This artefact's LODO runs used per-record mean/std on the held-out test side, justified by frozen per-dataset statistics clipping 89% of UCDDB respiration windows under PSG statistics. That justification does not hold: 08_dataset.py indexes stats by the row's own dataset, which clips 0.00% of those samples (85.06% only in the hypothetical cross-dataset case). The frozen-protocol re-score of these same checkpoints is in exp4_norm_decomposition.csv; report lodo_frozen, not lodo_per_record.",
+  "lodo_norm_flag": "per_record",
+  "combined_retrained": "combined is retrained here rather than reused from Experiment 2, so device is held constant across the comparison",
+  "all_subjects_row": "lodo also reports every subject of the held-out dataset; that row has a different test set and is not pooled with the rest"
+}

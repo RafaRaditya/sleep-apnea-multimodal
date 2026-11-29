@@ -1,0 +1,113 @@
+{
+  "model": "simple_fusion",
+  "params": 163458,
+  "duration_s": 30,
+  "seed": 2024,
+  "weights_sha256": "147f9ded80eb1fe12a49800bdc56c43f44631fa66719de9a3c490772ec8d4721",
+  "train_windows": 38901,
+  "train_subjects": 26,
+  "val_windows": 4793,
+  "val_subjects": 6,
+  "best_epoch": 2,
+  "best_val_loss": 0.5926,
+  "epochs_run": 5,
+  "history": [
+    {
+      "epoch": 1,
+      "train_loss": 0.5598,
+      "val_loss": 0.7042,
+      "lr": 0.000997,
+      "train_s": 22.0,
+      "val_s": 1.4,
+      "weights_sha256": "3377656658ed8c691f217d4b3614c8c45def5bcfbfd860723b2c29c79e8bf9ca"
+    },
+    {
+      "epoch": 2,
+      "train_loss": 0.4283,
+      "val_loss": 0.5926,
+      "lr": 0.000963,
+      "train_s": 22.9,
+      "val_s": 1.3,
+      "weights_sha256": "147f9ded80eb1fe12a49800bdc56c43f44631fa66719de9a3c490772ec8d4721"
+    },
+    {
+      "epoch": 3,
+      "train_loss": 0.3925,
+      "val_loss": 0.7108,
+      "lr": 0.000895,
+      "train_s": 21.0,
+      "val_s": 1.4,
+      "weights_sha256": "d148b53d1758b17c576f6f16ecbc344d3b7e7a058d87dc1a999e7f0b03e4d2f5"
+    },
+    {
+      "epoch": 4,
+      "train_loss": 0.3765,
+      "val_loss": 0.8673,
+      "lr": 0.000796,
+      "train_s": 22.5,
+      "val_s": 1.3,
+      "weights_sha256": "905568b2a6a63f6d7bb16e00dbdeccaf068089a94aac2683b9e7dd7a1d15e595"
+    },
+    {
+      "epoch": 5,
+      "train_loss": 0.3649,
+      "val_loss": 1.1046,
+      "lr": 0.000675,
+      "train_s": 22.1,
+      "val_s": 1.7,
+      "weights_sha256": "de08023594a22882a14cc5a37050b0844a85c0a7bb1b5a288856036940d25e08"
+    }
+  ],
+  "class_weights": [
+    0.6112,
+    2.7492
+  ],
+  "threshold": 0.36,
+  "threshold_val_f1": 0.4064,
+  "val_overall": {
+    "accuracy": 0.8074,
+    "sensitivity": 0.5147,
+    "specificity": 0.8504,
+    "precision": 0.3358,
+    "f1": 0.4064,
+    "roc_auc": 0.7832,
+    "tp": 316,
+    "tn": 3554,
+    "fp": 625,
+    "fn": 298,
+    "n": 4793,
+    "positives": 614
+  },
+  "val_by_dataset": {
+    "MIT-BIH_PSG": {
+      "accuracy": 0.6092,
+      "sensitivity": 0.615,
+      "specificity": 0.6067,
+      "precision": 0.4094,
+      "f1": 0.4916,
+      "roc_auc": 0.6085,
+      "tp": 262,
+      "tn": 583,
+      "fp": 378,
+      "fn": 164,
+      "n": 1387,
+      "positives": 426
+    },
+    "UCDDB": {
+      "accuracy": 0.8881,
+      "sensitivity": 0.2872,
+      "specificity": 0.9232,
+      "precision": 0.1794,
+      "f1": 0.2209,
+      "roc_auc": 0.7835,
+      "tp": 54,
+      "tn": 2971,
+      "fp": 247,
+      "fn": 134,
+      "n": 3406,
+      "positives": 188
+    }
+  },
+  "inference_ms_per_window": 0.272,
+  "checkpoint": "artifacts/exp4/seed42-1337-2024_30s/runs/combined_UCDDB_simple_fusion_seed2024/checkpoints/simple_fusion.pt"
+}

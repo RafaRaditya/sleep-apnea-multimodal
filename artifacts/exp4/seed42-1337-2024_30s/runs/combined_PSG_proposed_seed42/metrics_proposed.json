@@ -1,0 +1,113 @@
+{
+  "model": "proposed",
+  "params": 230402,
+  "duration_s": 30,
+  "seed": 42,
+  "weights_sha256": "181ac441eacc6389ef5606df6d000fafa5523befabbf242a86051095a4e9bf08",
+  "train_windows": 38711,
+  "train_subjects": 26,
+  "val_windows": 4801,
+  "val_subjects": 6,
+  "best_epoch": 2,
+  "best_val_loss": 0.5543,
+  "epochs_run": 5,
+  "history": [
+    {
+      "epoch": 1,
+      "train_loss": 0.5586,
+      "val_loss": 0.5778,
+      "lr": 0.000997,
+      "train_s": 31.0,
+      "val_s": 1.6,
+      "weights_sha256": "d1add45b7573da3f733736572c036f12321e0e5cb8ef1ae58e6ef670fb6cdd2c"
+    },
+    {
+      "epoch": 2,
+      "train_loss": 0.4546,
+      "val_loss": 0.5543,
+      "lr": 0.000963,
+      "train_s": 30.0,
+      "val_s": 1.5,
+      "weights_sha256": "181ac441eacc6389ef5606df6d000fafa5523befabbf242a86051095a4e9bf08"
+    },
+    {
+      "epoch": 3,
+      "train_loss": 0.4187,
+      "val_loss": 0.7074,
+      "lr": 0.000895,
+      "train_s": 29.6,
+      "val_s": 1.5,
+      "weights_sha256": "09268d92da864519e20b243c72ddc9f54be421b85b5cdf896fc2009291819bf4"
+    },
+    {
+      "epoch": 4,
+      "train_loss": 0.4013,
+      "val_loss": 0.6188,
+      "lr": 0.000796,
+      "train_s": 29.7,
+      "val_s": 2.2,
+      "weights_sha256": "bd245aa4f956497f813f577d102144bbfe1f7ec5de56e763181de5a2672d9579"
+    },
+    {
+      "epoch": 5,
+      "train_loss": 0.3892,
+      "val_loss": 0.6402,
+      "lr": 0.000675,
+      "train_s": 29.8,
+      "val_s": 2.3,
+      "weights_sha256": "8a5aa1daf0f2fb878c535609eff431b185ccde97a123e2877395a855fc9e4a3f"
+    }
+  ],
+  "class_weights": [
+    0.6348,
+    2.355
+  ],
+  "threshold": 0.095,
+  "threshold_val_f1": 0.2287,
+  "val_overall": {
+    "accuracy": 0.563,
+    "sensitivity": 0.8057,
+    "specificity": 0.5418,
+    "precision": 0.1332,
+    "f1": 0.2287,
+    "roc_auc": 0.6791,
+    "tp": 311,
+    "tn": 2392,
+    "fp": 2023,
+    "fn": 75,
+    "n": 4801,
+    "positives": 386
+  },
+  "val_by_dataset": {
+    "MIT-BIH_PSG": {
+      "accuracy": 0.3531,
+      "sensitivity": 0.7801,
+      "specificity": 0.2713,
+      "precision": 0.1703,
+      "f1": 0.2796,
+      "roc_auc": 0.3877,
+      "tp": 188,
+      "tn": 341,
+      "fp": 916,
+      "fn": 53,
+      "n": 1498,
+      "positives": 241
+    },
+    "UCDDB": {
+      "accuracy": 0.6582,
+      "sensitivity": 0.8483,
+      "specificity": 0.6495,
+      "precision": 0.1,
+      "f1": 0.1789,
+      "roc_auc": 0.8223,
+      "tp": 123,
+      "tn": 2051,
+      "fp": 1107,
+      "fn": 22,
+      "n": 3303,
+      "positives": 145
+    }
+  },
+  "inference_ms_per_window": 0.339,
+  "checkpoint": "artifacts/exp4/seed42-1337-2024_30s/runs/combined_PSG_proposed_seed42/checkpoints/proposed.pt"
+}

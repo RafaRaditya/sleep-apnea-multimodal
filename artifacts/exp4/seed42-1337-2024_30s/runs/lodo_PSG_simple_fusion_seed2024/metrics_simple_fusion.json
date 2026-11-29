@@ -1,0 +1,117 @@
+{
+  "model": "simple_fusion",
+  "params": 163458,
+  "duration_s": 30,
+  "seed": 2024,
+  "weights_sha256": "e4a388055818a94871b3942f7ca12d02b08fbfc230b788847a1cc7ce77615a4d",
+  "train_windows": 26612,
+  "train_subjects": 16,
+  "val_windows": 3406,
+  "val_subjects": 4,
+  "best_epoch": 4,
+  "best_val_loss": 0.4898,
+  "epochs_run": 7,
+  "history": [
+    {
+      "epoch": 1,
+      "train_loss": 0.6132,
+      "val_loss": 0.5199,
+      "lr": 0.000997,
+      "train_s": 15.4,
+      "val_s": 1.1,
+      "weights_sha256": "9f7c5d55407a55dd77fe7e6a185539e018eb050a80c37ffb11c3a2cfd2b02be2"
+    },
+    {
+      "epoch": 2,
+      "train_loss": 0.5415,
+      "val_loss": 0.5156,
+      "lr": 0.000963,
+      "train_s": 14.9,
+      "val_s": 0.9,
+      "weights_sha256": "d637654a900074944dbb0f07a165fc47db9836a121666cf0d902bf9fe879f842"
+    },
+    {
+      "epoch": 3,
+      "train_loss": 0.5176,
+      "val_loss": 0.616,
+      "lr": 0.000895,
+      "train_s": 15.0,
+      "val_s": 0.9,
+      "weights_sha256": "ef8e8e8c86ce0c50af7c3668a74b331d3efd73a2843c1f6197d7c320591463b7"
+    },
+    {
+      "epoch": 4,
+      "train_loss": 0.4845,
+      "val_loss": 0.4898,
+      "lr": 0.000796,
+      "train_s": 15.0,
+      "val_s": 0.9,
+      "weights_sha256": "e4a388055818a94871b3942f7ca12d02b08fbfc230b788847a1cc7ce77615a4d"
+    },
+    {
+      "epoch": 5,
+      "train_loss": 0.4586,
+      "val_loss": 0.688,
+      "lr": 0.000675,
+      "train_s": 14.8,
+      "val_s": 0.9,
+      "weights_sha256": "8f39e4c9c925052f3a32fd2b1c1d972c50e521cc9364b505c4b613b26bf1985f"
+    },
+    {
+      "epoch": 6,
+      "train_loss": 0.4268,
+      "val_loss": 0.5691,
+      "lr": 0.000541,
+      "train_s": 14.9,
+      "val_s": 0.9,
+      "weights_sha256": "b383e0fd20ae9f83efcda02be6b6f4476a877cddb4b3b3aba52b65e8ecbc48e4"
+    },
+    {
+      "epoch": 7,
+      "train_loss": 0.4003,
+      "val_loss": 0.6197,
+      "lr": 0.000404,
+      "train_s": 14.9,
+      "val_s": 1.2,
+      "weights_sha256": "55bb80ef258af63618277aebc6d1ad14c68c900fb3a1886a40d4bc9aeacbb3bc"
+    }
+  ],
+  "class_weights": [
+    0.554,
+    5.1276
+  ],
+  "threshold": 0.52,
+  "threshold_val_f1": 0.1995,
+  "val_overall": {
+    "accuracy": 0.9034,
+    "sensitivity": 0.2181,
+    "specificity": 0.9434,
+    "precision": 0.1839,
+    "f1": 0.1995,
+    "roc_auc": 0.7194,
+    "tp": 41,
+    "tn": 3036,
+    "fp": 182,
+    "fn": 147,
+    "n": 3406,
+    "positives": 188
+  },
+  "val_by_dataset": {
+    "UCDDB": {
+      "accuracy": 0.9034,
+      "sensitivity": 0.2181,
+      "specificity": 0.9434,
+      "precision": 0.1839,
+      "f1": 0.1995,
+      "roc_auc": 0.7194,
+      "tp": 41,
+      "tn": 3036,
+      "fp": 182,
+      "fn": 147,
+      "n": 3406,
+      "positives": 188
+    }
+  },
+  "inference_ms_per_window": 0.428,
+  "checkpoint": "artifacts/exp4/seed42-1337-2024_30s/runs/lodo_PSG_simple_fusion_seed2024/checkpoints/simple_fusion.pt"
+}

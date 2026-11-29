@@ -1,0 +1,104 @@
+{
+  "model": "proposed",
+  "params": 230402,
+  "duration_s": 30,
+  "seed": 2024,
+  "weights_sha256": "b4b464107deffc5ae3ce7d232ffc605eff948f15d3d74ff128f9c1ec5cf93b33",
+  "train_windows": 38901,
+  "train_subjects": 26,
+  "val_windows": 4793,
+  "val_subjects": 6,
+  "best_epoch": 1,
+  "best_val_loss": 0.5417,
+  "epochs_run": 4,
+  "history": [
+    {
+      "epoch": 1,
+      "train_loss": 0.5644,
+      "val_loss": 0.5417,
+      "lr": 0.000997,
+      "train_s": 28.7,
+      "val_s": 1.5,
+      "weights_sha256": "b4b464107deffc5ae3ce7d232ffc605eff948f15d3d74ff128f9c1ec5cf93b33"
+    },
+    {
+      "epoch": 2,
+      "train_loss": 0.4367,
+      "val_loss": 0.6204,
+      "lr": 0.000963,
+      "train_s": 28.4,
+      "val_s": 1.4,
+      "weights_sha256": "c11a6950825ff89a4dd34c4477d460f4eda583e0cb59c0fd5ad4ccf27ba1cba2"
+    },
+    {
+      "epoch": 3,
+      "train_loss": 0.4018,
+      "val_loss": 0.6834,
+      "lr": 0.000895,
+      "train_s": 28.4,
+      "val_s": 1.4,
+      "weights_sha256": "4f9fac4fbc57e8445d76881f04524871c6663feb3aafe726ac7f995b4202524e"
+    },
+    {
+      "epoch": 4,
+      "train_loss": 0.3832,
+      "val_loss": 0.8033,
+      "lr": 0.000796,
+      "train_s": 28.4,
+      "val_s": 1.4,
+      "weights_sha256": "8b820a4a7241a630f3eb5acb8e431d1dc9ce5bdeff43bcb6d58d4122fa2c60ce"
+    }
+  ],
+  "class_weights": [
+    0.6112,
+    2.7492
+  ],
+  "threshold": 0.655,
+  "threshold_val_f1": 0.4351,
+  "val_overall": {
+    "accuracy": 0.8565,
+    "sensitivity": 0.4316,
+    "specificity": 0.9189,
+    "precision": 0.4387,
+    "f1": 0.4351,
+    "roc_auc": 0.7885,
+    "tp": 265,
+    "tn": 3840,
+    "fp": 339,
+    "fn": 349,
+    "n": 4793,
+    "positives": 614
+  },
+  "val_by_dataset": {
+    "MIT-BIH_PSG": {
+      "accuracy": 0.6698,
+      "sensitivity": 0.5516,
+      "specificity": 0.7222,
+      "precision": 0.4681,
+      "f1": 0.5065,
+      "roc_auc": 0.6781,
+      "tp": 235,
+      "tn": 694,
+      "fp": 267,
+      "fn": 191,
+      "n": 1387,
+      "positives": 426
+    },
+    "UCDDB": {
+      "accuracy": 0.9325,
+      "sensitivity": 0.1596,
+      "specificity": 0.9776,
+      "precision": 0.2941,
+      "f1": 0.2069,
+      "roc_auc": 0.7157,
+      "tp": 30,
+      "tn": 3146,
+      "fp": 72,
+      "fn": 158,
+      "n": 3406,
+      "positives": 188
+    }
+  },
+  "inference_ms_per_window": 0.416,
+  "checkpoint": "artifacts/exp4/seed42-1337-2024_30s/runs/combined_PSG_proposed_seed2024/checkpoints/proposed.pt"
+}

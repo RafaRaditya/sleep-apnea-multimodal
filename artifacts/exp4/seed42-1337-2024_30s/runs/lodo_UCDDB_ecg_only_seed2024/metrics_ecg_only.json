@@ -1,0 +1,90 @@
+{
+  "model": "ecg_only",
+  "params": 82306,
+  "duration_s": 30,
+  "seed": 2024,
+  "weights_sha256": "6eee90f0dbd871100b7bc92991885f204b429a2dfde8f53ccaaf2b874edd6f92",
+  "train_windows": 12289,
+  "train_subjects": 10,
+  "val_windows": 1387,
+  "val_subjects": 2,
+  "best_epoch": 1,
+  "best_val_loss": 0.9438,
+  "epochs_run": 4,
+  "history": [
+    {
+      "epoch": 1,
+      "train_loss": 0.6333,
+      "val_loss": 0.9438,
+      "lr": 0.000997,
+      "train_s": 5.0,
+      "val_s": 0.4,
+      "weights_sha256": "6eee90f0dbd871100b7bc92991885f204b429a2dfde8f53ccaaf2b874edd6f92"
+    },
+    {
+      "epoch": 2,
+      "train_loss": 0.484,
+      "val_loss": 1.688,
+      "lr": 0.000963,
+      "train_s": 4.7,
+      "val_s": 0.4,
+      "weights_sha256": "d06cad019eda1b7278f3e6217fa090597bdd552926fa38337a08fa16393fd115"
+    },
+    {
+      "epoch": 3,
+      "train_loss": 0.4347,
+      "val_loss": 1.552,
+      "lr": 0.000895,
+      "train_s": 6.2,
+      "val_s": 0.4,
+      "weights_sha256": "4836e4c816f37805472ff492efb9919446c96c305679155b3a23e93d707d2cd0"
+    },
+    {
+      "epoch": 4,
+      "train_loss": 0.413,
+      "val_loss": 1.6866,
+      "lr": 0.000796,
+      "train_s": 4.6,
+      "val_s": 0.3,
+      "weights_sha256": "693919435fb1bab46244b0dda6b95b1b2b845a1293ef8607292d44646746346f"
+    }
+  ],
+  "class_weights": [
+    0.7868,
+    1.3715
+  ],
+  "threshold": 0.03,
+  "threshold_val_f1": 0.4714,
+  "val_overall": {
+    "accuracy": 0.3129,
+    "sensitivity": 0.9977,
+    "specificity": 0.0094,
+    "precision": 0.3086,
+    "f1": 0.4714,
+    "roc_auc": 0.4709,
+    "tp": 425,
+    "tn": 9,
+    "fp": 952,
+    "fn": 1,
+    "n": 1387,
+    "positives": 426
+  },
+  "val_by_dataset": {
+    "MIT-BIH_PSG": {
+      "accuracy": 0.3129,
+      "sensitivity": 0.9977,
+      "specificity": 0.0094,
+      "precision": 0.3086,
+      "f1": 0.4714,
+      "roc_auc": 0.4709,
+      "tp": 425,
+      "tn": 9,
+      "fp": 952,
+      "fn": 1,
+      "n": 1387,
+      "positives": 426
+    }
+  },
+  "inference_ms_per_window": 0.264,
+  "checkpoint": "artifacts/exp4/seed42-1337-2024_30s/runs/lodo_UCDDB_ecg_only_seed2024/checkpoints/ecg_only.pt"
+}

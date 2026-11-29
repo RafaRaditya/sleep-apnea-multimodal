@@ -1,0 +1,126 @@
+{
+  "model": "proposed",
+  "params": 230402,
+  "duration_s": 30,
+  "seed": 42,
+  "weights_sha256": "8a213b469a7194e097f3ce4337ee441b65ccab41c61883d2ed8bc505f4b8e703",
+  "train_windows": 26622,
+  "train_subjects": 16,
+  "val_windows": 3303,
+  "val_subjects": 4,
+  "best_epoch": 5,
+  "best_val_loss": 0.3457,
+  "epochs_run": 8,
+  "history": [
+    {
+      "epoch": 1,
+      "train_loss": 0.5741,
+      "val_loss": 0.8184,
+      "lr": 0.000997,
+      "train_s": 19.6,
+      "val_s": 1.2,
+      "weights_sha256": "34ac7039dd6e34661fdaf1cc2b6b6eac4a974751a14d4e35db34ef68eee48374"
+    },
+    {
+      "epoch": 2,
+      "train_loss": 0.4989,
+      "val_loss": 0.4039,
+      "lr": 0.000963,
+      "train_s": 19.6,
+      "val_s": 1.5,
+      "weights_sha256": "5cdcc281d2f075f52a73ac52f14f0d76070de21ed1517aea229acff001b786a8"
+    },
+    {
+      "epoch": 3,
+      "train_loss": 0.4579,
+      "val_loss": 0.5156,
+      "lr": 0.000895,
+      "train_s": 19.3,
+      "val_s": 1.0,
+      "weights_sha256": "a89315b8fd8456f64323a9bd4c000ce755b47f7d224fe7ad27d717949311d9c6"
+    },
+    {
+      "epoch": 4,
+      "train_loss": 0.4408,
+      "val_loss": 0.3621,
+      "lr": 0.000796,
+      "train_s": 19.1,
+      "val_s": 1.2,
+      "weights_sha256": "8a648abab5809a4fd4ead1e04e356410f805fe4c89fc8e90ecc66696fdad1846"
+    },
+    {
+      "epoch": 5,
+      "train_loss": 0.4164,
+      "val_loss": 0.3457,
+      "lr": 0.000675,
+      "train_s": 20.5,
+      "val_s": 1.0,
+      "weights_sha256": "8a213b469a7194e097f3ce4337ee441b65ccab41c61883d2ed8bc505f4b8e703"
+    },
+    {
+      "epoch": 6,
+      "train_loss": 0.3992,
+      "val_loss": 0.3595,
+      "lr": 0.000541,
+      "train_s": 19.3,
+      "val_s": 1.0,
+      "weights_sha256": "7515f0533abd42466f29ca9950dfa8887ce7abbd5523da50c2e70ed654410428"
+    },
+    {
+      "epoch": 7,
+      "train_loss": 0.3795,
+      "val_loss": 0.4383,
+      "lr": 0.000404,
+      "train_s": 20.2,
+      "val_s": 1.3,
+      "weights_sha256": "d1feb32046f12740f9ef322745afb8864d4cdbaa2452619a9b2f44ab51d5f2cc"
+    },
+    {
+      "epoch": 8,
+      "train_loss": 0.3663,
+      "val_loss": 0.3948,
+      "lr": 0.000274,
+      "train_s": 19.3,
+      "val_s": 1.0,
+      "weights_sha256": "c7635d20ecc4a29baa58fcfc8bc426f3eb7bb89cc63531617710c7bb8390d0f9"
+    }
+  ],
+  "class_weights": [
+    0.5732,
+    3.9173
+  ],
+  "threshold": 0.365,
+  "threshold_val_f1": 0.2464,
+  "val_overall": {
+    "accuracy": 0.8408,
+    "sensitivity": 0.5931,
+    "specificity": 0.8521,
+    "precision": 0.1555,
+    "f1": 0.2464,
+    "roc_auc": 0.808,
+    "tp": 86,
+    "tn": 2691,
+    "fp": 467,
+    "fn": 59,
+    "n": 3303,
+    "positives": 145
+  },
+  "val_by_dataset": {
+    "UCDDB": {
+      "accuracy": 0.8408,
+      "sensitivity": 0.5931,
+      "specificity": 0.8521,
+      "precision": 0.1555,
+      "f1": 0.2464,
+      "roc_auc": 0.808,
+      "tp": 86,
+      "tn": 2691,
+      "fp": 467,
+      "fn": 59,
+      "n": 3303,
+      "positives": 145
+    }
+  },
+  "inference_ms_per_window": 0.314,
+  "checkpoint": "artifacts/exp4/seed42-1337-2024_30s/runs/single_UCDDB_proposed_seed42/checkpoints/proposed.pt"
+}

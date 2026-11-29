@@ -1,0 +1,99 @@
+{
+  "model": "simple_fusion",
+  "params": 163458,
+  "duration_s": 30,
+  "seed": 1337,
+  "weights_sha256": "defc9063e64463588c484b9a871789ae2abe0bac9e5e87d23f3919f933fac7d1",
+  "train_windows": 12590,
+  "train_subjects": 10,
+  "val_windows": 1172,
+  "val_subjects": 2,
+  "best_epoch": 2,
+  "best_val_loss": 0.6988,
+  "epochs_run": 5,
+  "history": [
+    {
+      "epoch": 1,
+      "train_loss": 0.6268,
+      "val_loss": 1.0672,
+      "lr": 0.000997,
+      "train_s": 7.0,
+      "val_s": 0.7,
+      "weights_sha256": "9f91f80173d62b02451353469cae81cd9150922825ceddefe9cb0f718016032c"
+    },
+    {
+      "epoch": 2,
+      "train_loss": 0.4725,
+      "val_loss": 0.6988,
+      "lr": 0.000963,
+      "train_s": 7.3,
+      "val_s": 0.3,
+      "weights_sha256": "defc9063e64463588c484b9a871789ae2abe0bac9e5e87d23f3919f933fac7d1"
+    },
+    {
+      "epoch": 3,
+      "train_loss": 0.4173,
+      "val_loss": 0.7923,
+      "lr": 0.000894,
+      "train_s": 7.3,
+      "val_s": 0.5,
+      "weights_sha256": "b9f1cfdac1ae28aedaedc54ab8d9d5d0014e603b0c74f8411b837f3f0c8cbd6b"
+    },
+    {
+      "epoch": 4,
+      "train_loss": 0.395,
+      "val_loss": 0.7768,
+      "lr": 0.000796,
+      "train_s": 6.9,
+      "val_s": 0.3,
+      "weights_sha256": "6fe9515a9f31406d81503ee4455a1414bfc5833ecdfe5cf7f1b34d9490213c41"
+    },
+    {
+      "epoch": 5,
+      "train_loss": 0.3779,
+      "val_loss": 0.9029,
+      "lr": 0.000675,
+      "train_s": 7.5,
+      "val_s": 0.5,
+      "weights_sha256": "093e8357dee39d0c8901d56f9ab5713f99731611f5bd7dcea9c3168d01fa90d8"
+    }
+  ],
+  "class_weights": [
+    0.7775,
+    1.4008
+  ],
+  "threshold": 0.55,
+  "threshold_val_f1": 0.5257,
+  "val_overall": {
+    "accuracy": 0.5597,
+    "sensitivity": 0.7315,
+    "specificity": 0.4738,
+    "precision": 0.4103,
+    "f1": 0.5257,
+    "roc_auc": 0.6571,
+    "tp": 286,
+    "tn": 370,
+    "fp": 411,
+    "fn": 105,
+    "n": 1172,
+    "positives": 391
+  },
+  "val_by_dataset": {
+    "MIT-BIH_PSG": {
+      "accuracy": 0.5597,
+      "sensitivity": 0.7315,
+      "specificity": 0.4738,
+      "precision": 0.4103,
+      "f1": 0.5257,
+      "roc_auc": 0.6571,
+      "tp": 286,
+      "tn": 370,
+      "fp": 411,
+      "fn": 105,
+      "n": 1172,
+      "positives": 391
+    }
+  },
+  "inference_ms_per_window": 0.477,
+  "checkpoint": "artifacts/exp4/seed42-1337-2024_30s/runs/single_PSG_simple_fusion_seed1337/checkpoints/simple_fusion.pt"
+}

@@ -1,13 +1,15 @@
 # Log Kerja — Sleep Apnea Multimodal
 
-**Terakhir diperbarui:** 26 November 2026
+**Terakhir diperbarui:** 29 November 2026
 **Acuan:** `paper RM (1).pdf` (paper UTS) + `Konteks_Penelitian_Sleep_Apnea.md`
 **Status keseluruhan:** Eksperimen 1 (perbandingan model) dan Eksperimen 2 (durasi window)
 selesai untuk **4 model × 3 seed × 2 durasi (10 s dan 30 s)**. Test tiap seed dibaca **sekali**
-dengan model beku. Eksperimen 3 (ablation preprocessing) sudah **dijalankan** (30 run, T4 GPU)
-tetapi **belum layak dikutip**: arm `baseline` tidak mereproduksi Eksperimen 2, jadi selisih
-antar arm belum bisa dipisahkan dari variasi run (lihat Tahap 7d). Belum: Eksperimen 4
-(single vs combined-dataset + LODO) dan lengan ECG-only Apnea-ECG.
+dengan model beku. Eksperimen 3 (ablation preprocessing) **selesai & sah** lewat sweep ulang
+28 Nov di T4: `baseline` mereproduksi Eksperimen 2 dalam batas noise, clipping tidak membantu
+`proposed`, filter berperan besar (Tahap 7d-2; sweep pertama di Tahap 7d diarsipkan karena tidak
+sah). Eksperimen 4 (single vs combined-dataset + LODO) **selesai dijalankan** (28 Nov, T4,
+verifier PASS) dan dilaporkan pada satu protokol normalisasi setelah justifikasi pengecualian LODO
+terbukti keliru (lihat Tahap 7e). Lengan ECG-only Apnea-ECG selesai sebagai lengan opsional terpisah.
 
 Dokumen ini mencatat apa yang **sudah benar-benar dijalankan**, angka aktualnya, dan alasan
 setiap keputusan — supaya bisa dipertanggungjawabkan kalau ditanya. Semua angka berasal dari
@@ -1146,8 +1148,8 @@ test, serta reproduksi angka seed 42 30 s yang sudah di-commit dengan nilai iden
 | 4 | Model pilot: proposed (dual Transformer + bidirectional cross-attention) + 3 baseline, 1 seed, 10 s, budget kecil | **selesai** — pipeline hidup, tetapi belum generalize (lihat Tahap 4) |
 | 5 | Training penuh + freeze checkpoint/threshold | **selesai** — seed 42, 10 s, 4 model, test belum disentuh |
 | 6 | Prediksi test dengan model beku + 6 metrik | **selesai** — seed 42, 10 s, test dibaca sekali (lihat Tahap 6) |
-| 7e | Eksperimen 4: konfigurasi dataset (single/combined/LODO) | **kode siap, belum dijalankan** — kohort sudah didefinisikan dan dijaga; butuh 72 run (lihat Tahap 7e) |
-| 7 | Analisis komparatif: 4 eksperimen, multi-seed, bootstrap subjek, ablation | **sebagian** — Eksperimen 1, 2, dan 3 selesai (3/3 sah). Eksperimen 4 kodenya siap, belum dijalankan |
+| 7e | Eksperimen 4: konfigurasi dataset (single/combined/LODO) | **selesai** (28 Nov, T4) — 36 checkpoint (72 sel), verifier PASS. LODO dilaporkan pada protokol beku: PSG +0,124, UCDDB −0,044, keduanya mengikuti ukuran kohort (lihat Tahap 7e) |
+| 7 | Analisis komparatif: 4 eksperimen, multi-seed, bootstrap subjek, ablation | **selesai (4/4)** — Eksperimen 1, 2, 3 (sweep ulang), dan 4 selesai; Eksperimen 3 memakai Tahap 7d-2, bukan 7d |
 | opsional | Lengan ECG-only Apnea-ECG terpisah (disetujui dosen) | **selesai** (28 Nov, T4): 30 s 0,680 ± 0,100 · 10 s 0,660 ± 0,108, tapi rapuh per subjek — lihat Tahap 7f |
 
 ---
@@ -1235,13 +1237,27 @@ diuji tidak mempengaruhi logits (noise 100× pun identik).
 
 ---
 
-### Tahap 7e — Eksperimen 4: konfigurasi dataset (KODE SIAP, BELUM DIJALANKAN)
+### Tahap 7e — Eksperimen 4: konfigurasi dataset (DIJALANKAN 28 Nov 2026, T4)
+
+**Hasil:** 72 direktori run, tetapi hanya **36 checkpoint** — `combined_PSG` ≡ `combined_UCDDB`
+dan `lodo_x` ≡ `single` cerminnya (data training sama, dievaluasi di dua set test). Lapor sebagai
+36 training, bukan 72 yang independen.
+
+**Gate:** `27_verify_exp4.py` → **PASS**. 72/72 sel ada, `train_subjects`/`train_datasets` cocok
+manifest, nol subjek bocor dari val/test, 72/72 membawa `weights_sha256`, dan set test konstan
+antar config dalam setiap (target, seed): PSG 2 subjek (1322/1398/1333 window), UCDDB 4 subjek
+(3341/3280/3243).
 
 **Apa yang diminta paper (Sec. 3.1):** tiga konfigurasi training/evaluasi — (i) single-dataset
 dengan held-out subject dari dataset yang sama, (ii) combined-dataset dengan held-out dari semua
-dataset, (iii) LODO bila kompatibilitas memungkinkan. Ditambah peringatan eksplisit: penggabungan
-dataset **mengubah ukuran dan komposisi kohort**, jadi hasilnya tidak otomatis mengisolasi efek
-harmonisasi murni.
+dataset, (iii) LODO bila kompatibilitas memungkinkan.
+
+**Koreksi atribusi:** paper **tidak** menulis peringatan bahwa penggabungan dataset mengubah
+ukuran/komposisi kohort. Sec. 3.1 (dibaca verbatim dari PDF) hanya memuat konfigurasi (i)–(iii)
+dan daftar variabel terkontrol. Kalimat "harmonization alone" ada di Sec. 2, dan itu tentang
+penelitian lain [27], bukan tentang eksperimen ini. Peringatan kohort berasal dari
+`Konteks_Penelitian_Sleep_Apnea.md` baris 81 (aturan pembimbing), jadi kutip sebagai batasan
+penelitian ini, bukan sebagai teks paper.
 
 **Masalah desain yang harus diselesaikan lebih dulu.** Kalau `single` diuji di test UCDDB dan
 `combined` diuji di test UCDDB+PSG, selisihnya mencampur efek harmonisasi dengan perbedaan
@@ -1258,23 +1274,94 @@ test standar dataset target. Hanya sisi training yang berubah:
 dilatih ulang di sweep ini, bukan memakai Eksperimen 2, karena seed 42/1337 Eksperimen 2 berjalan
 di CPU sedangkan sweep ini di T4 — membandingkannya akan mencampur perangkat dengan kohort.
 
-**Inkompatibilitas protokol yang ditemukan dan diukur — ini yang paling penting.** Statistik
-normalisasi dibuat per dataset (Stage 3b-1). Skala respirasi berbeda jauh:
+**Koreksi justifikasi normalisasi LODO — justifikasi aslinya keliru.** Statistik normalisasi
+dibuat per dataset (Stage 3b-1), dan skala respirasi berbeda jauh:
 
 | modalitas | UCDDB std | PSG std | rasio |
 |---|---|---|---|
 | ECG | 0,3464 | 0,1684 | 2,1× |
 | respirasi | **5,0409** | **0,1592** | **31,7×** |
 
-Diukur pada window 30 s: kalau statistik dataset training diterapkan ke dataset held-out, hanya
-**11,1%** sampel respirasi UCDDB yang tersisa di dalam clip ±5σ (dibandingkan 100,0% dengan
-statistiknya sendiri). Jadi LODO dalam bentuk naif akan mengukur clipping, bukan model.
+Alasan yang dulu dipakai: "kalau statistik dataset training diterapkan ke dataset held-out, hanya
+11,1% sampel respirasi UCDDB yang lolos clip ±5σ, jadi LODO naif akan mengukur clipping." Saya
+ukur ulang dan angka itu benar secara aritmetika, tetapi **menggambarkan kondisi yang tidak
+terjadi**. Di `08_dataset.py` baris 70, `stats = self.norm[row.dataset][modality]`: normalisasi
+diindeks per dataset **milik baris itu**, bukan dataset training. Diukur pada window test UCDDB
+seed 42 (2.507.925 sampel):
 
-Keputusan: sisi held-out LODO memakai mean/std **per rekaman**. Alasan sah secara metodologis:
-tidak memakai label, tidak memakai statistik lintas rekaman, dan training tidak pernah melihat
-dataset held-out itu. Ini transformasi yang sama dengan arm `norm_per_record` yang sudah ada. Tapi
-tetap **penyimpangan dari protokol beku**, dan karena itu dicatat sebagai protokol terpisah, bukan
-dilebur dengan hasil utama.
+| normalisasi | sampel respirasi ter-clip ±5σ |
+|---|---|
+| statistik PSG diterapkan ke UCDDB (skenario hipotetis) | 85,06% |
+| **statistik UCDDB sendiri (yang benar-benar dipakai)** | **0,00%** |
+| per rekaman (yang dipakai LODO) | 0,04% |
+
+Jadi penyimpangan dibuat untuk mencegah masalah yang tidak ada. Efeknya juga kecil dan tidak
+signifikan: menilai ulang checkpoint yang sama pada set test yang sama dengan kedua normalisasi
+memberi |Δ| rata-rata 0,0257 (maks 0,1500), uji tanda p=0,152 dan p=0,064.
+
+**Keputusan: LODO dilaporkan dengan protokol beku (`lodo_frozen`), bukan per rekaman.** Biayanya
+nol — tidak ada training ulang, hanya score ulang checkpoint yang sudah ada
+(`scripts/32_exp4_norm_decomposition.py` → `exp4_norm_decomposition.csv`). Dengan begitu ketiga
+konfigurasi memakai satu protokol normalisasi, dan `lodo − single` menjadi efek kohort saja.
+Ini bukan memilih setelah melihat hasil: protokol beku ditetapkan lebih dulu, dan penyimpangan
+masuk karena alasan yang ternyata tidak berlaku.
+
+Dekomposisi (rata-rata 3 seed, 4 model; `published = cohort + norm + interaksi`, konsisten):
+
+| komponen | PSG | UCDDB |
+|---|---|---|
+| efek kohort (norm sama) | +0,1235 | −0,0442 |
+| efek normalisasi (kohort sama) | +0,0364 | −0,0017 |
+| `published_lodo` (yang dulu dilaporkan) | +0,1348 | −0,0412 |
+
+**Hasil (30 s, 3 seed, protokol beku).** Semua konfigurasi dinilai pada subjek test yang sama;
+hanya kohort training yang berubah. Dua metrik dilaporkan, karena pooled AUC mencampur subjek dan
+aturan proyek (`HANDOFF.md` jebakan #3) mewajibkan keduanya. Rata-rata per seed (4 model
+dirata-ratakan), n=3 per target:
+
+| target | metrik | combined − single | LODO − single (frozen) |
+|---|---|---|---|
+| MIT-BIH PSG | **per subjek** | **−0,0021** (SD 0,0525) | **+0,0553** (SD 0,0236) |
+| MIT-BIH PSG | pooled | +0,0164 (SD 0,0743) | +0,1235 (SD 0,1003) |
+| UCDDB | **per subjek** | **−0,0116** (SD 0,0249) | **−0,0792** (SD 0,0495) |
+| UCDDB | pooled | −0,0110 (SD 0,0073) | −0,0442 (SD 0,0455) |
+
+**Per subjek adalah angka utama, bukan pooled.** Pooled menopang efek LODO hampir dua kali lipat
+(+0,1235 vs +0,0553 di PSG). Di 24 sel, rata-rata pooled +0,0397 tetapi per subjek −0,0119 —
+tandanya berbalik karena UCDDB dominan negatif. Contoh ekstrem: `UCDDB/proposed/seed2024` pooled
+−0,0485 tetapi per subjek **−0,2908**; satu subjek menarik seluruh angka. `combined` praktis nol
+pada metrik per subjek di kedua dataset.
+
+Tabel per model (per subjek, rata-rata 3 seed) — LODO − single:
+
+| target | model | single | LODO | Δ |
+|---|---|---|---|---|
+| PSG | proposed | 0,5658 | 0,6635 | +0,0978 |
+| PSG | simple_fusion | 0,6073 | 0,6738 | +0,0665 |
+| PSG | resp_only | 0,6536 | 0,6826 | +0,0290 |
+| PSG | ecg_only | 0,4680 | 0,4960 | +0,0281 |
+| UCDDB | ecg_only | 0,5473 | 0,5885 | +0,0412 |
+| UCDDB | resp_only | 0,7374 | 0,6690 | −0,0684 |
+| UCDDB | simple_fusion | 0,7473 | 0,6496 | −0,0977 |
+| UCDDB | proposed | 0,7761 | 0,5844 | −0,1917 |
+
+Uji tanda seed-level tidak signifikan di kedua metrik (PSG 3/3, p=0,250; UCDDB 0/3 per subjek,
+p=0,250). Jangan klaim efek sebagai terbukti; laporkan arah dan besarnya.
+
+**Batas tafsir wajib — arah efek mengikuti ukuran kohort, bukan transfer lintas dataset.**
+
+| target | single | combined | LODO |
+|---|---|---|---|
+| PSG | 10 subj / 12.323 win | 26 / 38.969 | 16 / 26.646 |
+| UCDDB | 16 / 26.646 | 26 / 38.969 | 10 / 12.323 |
+
+LODO *menambah* 14.323 window untuk PSG dan *mengurangi* 14.323 untuk UCDDB. Korelasi Δ AUC
+terhadap Δ window training: **r=+0,631** untuk LODO versus **r=+0,164** untuk combined (protokol
+beku, pooled; per subjek +0,631 dan +0,071). Pada tingkat seed, n=6: r=+0,797 pooled dan +0,905 per
+subjek. Angka +0,661 yang dulu dicatat berlaku untuk varian per-rekaman. Jadi PSG
+"naik" dan UCDDB "turun" persis mengikuti arah perubahan ukuran kohort. Deskriptif, bukan uji —
+24 sel tidak independen. Tulis sebagai efek "konfigurasi dataset", dengan arah dan besarnya,
+bukan sebagai isolasi harmonisasi. `combined` juga mengubah komposisi, bukan hanya ukuran.
 
 **Penjagaan yang dipasang, belajar dari Eksperimen 3:**
 1. `check_isolation()` menolak run bila ada subjek yang dinilai muncul di training, atau bila
@@ -1286,15 +1373,31 @@ dilebur dengan hasil utama.
    empat fixture: PASS pada yang benar, FAIL pada kohort salah, provenance hilang, dan set test
    berbeda.
 
-**Belum dijalankan.** Butuh ±72 run di T4. Notebook: `notebooks/colab_exp4_30s.ipynb`.
-
-**Batas tafsir yang harus ikut:** menambah dataset mengubah ukuran dan komposisi kohort, jadi
-`combined − single` bukan efek harmonisasi murni. Hasilnya harus ditulis sebagai efek
-"konfigurasi dataset", dengan arah dan besarnya, bukan sebagai isolasi harmonisasi.
+**Catatan perangkat:** `combined` dilatih ulang di sweep ini (T4), bukan memakai checkpoint
+Eksperimen 2, karena seed 42/1337 Eksperimen 2 berjalan di CPU. Perangkat konstan, tetapi
+`combined` di sini bukan checkpoint yang sama dengan angka utama Eksperimen 2
+(30 s: proposed 0,6777 ± 0,0551; resp_only 0,7465 ± 0,0486).
 
 ---
 
 ## 7. Jawaban siap pakai kalau ditanya
+
+**"Jadi harmonisasi berhasil atau tidak?"**
+> Tidak bisa dijawab dengan data ini, dan itu hasilnya. Menambah dataset **mengubah ukuran dan
+> komposisi kohort**, jadi `combined − single` dan `lodo − single` bukan efek harmonisasi murni.
+> Angka per subjek (yang jadi acuan): PSG −0,002 (combined) dan +0,055 (LODO); UCDDB −0,012 dan
+> −0,079. Pooled memberi +0,016 / +0,124 dan −0,011 / −0,044 — hampir dua kali lipat di PSG,
+> karena pooled mencampur subjek. Arah efek persis mengikuti ukuran kohort: LODO menambah 14.323
+> window untuk PSG dan menguranginya untuk UCDDB, dengan r = +0,631 antara Δ AUC dan Δ window
+> training (per subjek juga +0,631; pada tingkat seed n=6, r=+0,905). Yang sah dikatakan: pada test
+> PSG, kohort yang lebih besar cenderung menaikkan AUC, dan sebaliknya pada UCDDB — bukan bahwa
+> harmonisasi menaikkan performa. `combined` praktis nol pada metrik per subjek.
+>
+> Satu catatan metodologis yang perlu disebut: LODO di paper adalah konfigurasi **opsional**, dan
+> hasil di sini dilaporkan pada protokol normalisasi beku. Artefak 28 Nov memakai normalisasi per
+> rekaman di sisi test LODO; justifikasinya (statistik PSG memotong 89% respirasi UCDDB) ternyata
+> tidak berlaku, karena `08_dataset.py` memakai statistik dataset milik baris itu sendiri dan
+> memotong 0,00%. Efeknya kecil dan arah temuan tidak berubah, tetapi versi beku yang dilaporkan.
 
 **"Kenapa hanya 2 dataset?"**
 > Apnea-ECG punya ECG (yang memang kita butuhkan), tetapi tidak punya kanal respirasi —

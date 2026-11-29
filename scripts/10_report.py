@@ -106,6 +106,7 @@ def build() -> str:
       '<div><a href="#s6c">Stage 6c — per-record offset probe</a></div>'
       '<div><a href="#s7">Stage 7 — multi-seed comparison</a></div>'
       '<div><a href="#s7b">Stage 7b — 10 s vs 30 s</a></div>'
+      '<div><a href="#s7e">Stage 7e — dataset configuration (Exp. 4)</a></div>'
       '<div><a href="#decisions">Decisions &amp; exclusions</a></div>'
       '<div><a href="#decisions-detail">Decision log</a></div>'
       '<div><a href="#limits">Limitations</a></div>'
@@ -582,8 +583,11 @@ def build() -> str:
           '<code>resp_only</code> from per-record normalisation and clipping come entirely from '
           'seed 42 and are not claimable. Caveat carried throughout: the unfiltered cache keeps '
           '<code>resample_poly</code>, so that arm tests <i>added</i> filtering, not all '
-          'filtering. Experiment 4 (single- vs combined-dataset training, LODO) is not started '
-          'but its cohort is defined and guarded. The separate ECG-only Apnea-ECG arm has run: '
+          'filtering. Experiment 4 (single- vs combined-dataset training, LODO) has also run: 36 '
+          'distinct checkpoints, gate <code>scripts/27_verify_exp4.py</code> passes. Measured per '
+          'subject, LODO − single is +0.055 in PSG and −0.079 in UCDDB, and the direction tracks '
+          'cohort size rather than showing cross-dataset transfer. Details in Stage 7e below. '
+          'The separate ECG-only Apnea-ECG arm has run: '
           '30 s AUC 0.680 +/- 0.100 and 10 s 0.660 +/- 0.108, but pooled AUC overstates it. On '
           'seed 1337 the pooled value is 0.782 while the mean per-subject AUC is 0.380, so the '
           'score separates subjects from each other rather than apnoea within a recording. One '
@@ -663,6 +667,84 @@ def build() -> str:
           '(0.669 ± 0.069).</div>')
     else:
         a('<div class="note">The 30 s comparison has not been run yet.</div>')
+
+    # ---------------- Stage 7e: dataset configuration (Experiment 4)
+    a('<h2 id="s7e">Stage 7e — dataset configuration (Experiment 4)</h2>')
+    exp4 = ART / "exp4" / "seed42-1337-2024_30s"
+    if (exp4 / "exp4_contrast_summary.csv").exists():
+        a('<p class="sub">Three configurations scored on the <b>same test subjects</b>; only the '
+          'training cohort differs. <code>single</code> trains on the target dataset, '
+          '<code>combined</code> on both datasets, <code>lodo</code> on the other dataset only. '
+          '30 s, three seeds, identical normalisation across all three. Pooled and mean-per-subject '
+          'AUC are both reported: with 2 test subjects in PSG and 4 in UCDDB, pooled AUC can be '
+          'carried by a single subject.</p>')
+
+        con = pd.read_csv(exp4 / "exp4_contrast_summary.csv")
+        seedy = con.groupby(["target", "seed"])[
+            ["pooled_combined-single", "pooled_lodo-single",
+             "subj_combined-single", "subj_lodo-single"]].mean().reset_index()
+        agg = seedy.groupby("target").agg(["mean", "std"]).round(4)
+        rows = []
+        for tgt in sorted(seedy.target.unique()):
+            for metric in ("subj", "pooled"):
+                rows.append({
+                    "target": tgt,
+                    "metric": "per subject" if metric == "subj" else "pooled",
+                    "combined − single":
+                        f"{agg.loc[tgt, (f'{metric}_combined-single', 'mean')]:+.4f}"
+                        f" ± {agg.loc[tgt, (f'{metric}_combined-single', 'std')]:.4f}",
+                    "LODO − single":
+                        f"{agg.loc[tgt, (f'{metric}_lodo-single', 'mean')]:+.4f}"
+                        f" ± {agg.loc[tgt, (f'{metric}_lodo-single', 'std')]:.4f}",
+                })
+        a("<h3>Contrast, mean ± SD across three seeds (4 models averaged within seed)</h3>")
+        a(table(pd.DataFrame(rows)))
+
+        a("<h3>The same contrast per model, per-subject AUC (mean over seeds)</h3>")
+        pm = con.groupby(["target", "model"])[
+            ["subj_single", "subj_combined", "subj_lodo",
+             "subj_combined-single", "subj_lodo-single"]].mean().round(4).reset_index()
+        pm.columns = ["target", "model", "single", "combined", "lodo",
+                      "combined − single", "LODO − single"]
+        a(table(pm, num_cols=["single", "combined", "lodo", "combined − single", "LODO − single"]))
+
+        a('<div class="note"><b>Read the per-subject column, not the pooled one.</b> Pooled AUC '
+          'inflates the LODO effect almost twofold in PSG (+0.1235 pooled vs +0.0553 per subject). '
+          'Across the 24 cells the pooled mean is +0.0397 while the per-subject mean is −0.0119 — '
+          'the sign flips once the dominant UCDDB half is measured properly. The clearest case is '
+          '<code>UCDDB/proposed/seed2024</code>: pooled −0.0485 but per subject −0.2908. On the '
+          'per-subject metric <code>combined</code> is essentially zero in both datasets.</div>')
+
+        a('<div class="note"><b>What this does not isolate.</b> Adding a dataset changes both cohort '
+          'size and cohort composition, so these deltas are not the effect of harmonisation alone. '
+          'The direction tracks cohort size: LODO adds 14,323 training windows for PSG (12,323 → '
+          '26,646) and removes 14,323 for UCDDB (26,646 → 12,323). The correlation between Δ AUC '
+          'and Δ training windows is r = +0.631 for LODO versus +0.164 for <code>combined</code> '
+          '(per subject +0.631 and +0.071; at seed level, n = 6, r = +0.905). '
+          'Sign tests across seeds are not significant (PSG 3/3, p = 0.250; UCDDB 0/3 per subject, '
+          'p = 0.250). Report the direction and size, not a win.</div>')
+
+        a('<div class="note"><b>Two departures, both now resolved.</b> (1) <code>combined</code> was '
+          'retrained inside this sweep rather than reused from Experiment 2, because Experiment 2 '
+          'ran two seeds on CPU and one on a T4; device is held constant here, but these are not '
+          'the Experiment 2 checkpoints. (2) LODO in the 28 Nov artefact scored its test side with '
+          'per-record mean/std, justified by frozen PSG statistics clipping 89% of UCDDB '
+          'respiration windows. That justification does not hold: <code>08_dataset.py</code> '
+          'indexes statistics by the row\'s own dataset, which clips 0.00% of those samples '
+          '(85.06% only in the hypothetical cross-dataset case). The tables above use the frozen '
+          'protocol for all three configurations; the per-record variant is kept in '
+          '<code>exp4_norm_decomposition.csv</code> and changes neither the direction nor the '
+          'conclusion. Scripts 32–34.</div>')
+
+        a('<p class="sub">72 run directories collapse to 36 distinct checkpoints: '
+          '<code>combined_PSG</code> ≡ <code>combined_UCDDB</code> and <code>lodo_x</code> ≡ its '
+          'mirror <code>single</code> run, verified by <code>weights_sha256</code>. Report 36 '
+          'trainings, not 72 independent ones. The cohort gate '
+          '<code>scripts/27_verify_exp4.py</code> passes: 72/72 cells, no scored subject in '
+          'training, every run carries <code>weights_sha256</code>, and the test set is identical '
+          'across configurations within each (target, seed).</p>')
+    else:
+        a('<div class="note">Experiment 4 has not been run yet.</div>')
 
     # ---------------- decisions
     a('<h2 id="decisions">Decisions &amp; exclusions</h2>')
@@ -816,6 +898,14 @@ def build() -> str:
         ("Stage 7b", "artifacts/aggregate/seed42-1337-2024_30s/test_per_seed.csv", "30 s per-seed AUC"),
         ("Stage 7b", "artifacts/aggregate/seed42-1337-2024_30s/test_bootstrap_by_seed.csv", "30 s bootstrap CI"),
         ("Stage 7b", "notebooks/colab_train_30s.ipynb", "GPU run used for seed 2024 at 30 s"),
+        ("Stage 7e", "artifacts/exp4/seed42-1337-2024_30s/exp4_contrast_summary.csv",
+         "single/combined/LODO on identical test subjects, pooled and per subject"),
+        ("Stage 7e", "artifacts/exp4/seed42-1337-2024_30s/exp4_norm_decomposition.csv",
+         "normalisation effect isolated from the cohort effect, frozen checkpoints"),
+        ("Stage 7e", "artifacts/exp4/seed42-1337-2024_30s/exp4_runs.csv",
+         "one row per run: cohort, threshold, val and test metrics"),
+        ("Stage 7e", "scripts/27_verify_exp4.py", "cohort and provenance gate for Experiment 4"),
+        ("Stage 7e", "scripts/30_run_apnea_ecg_arm.py", "ECG-only Apnea-ECG arm, separate tables"),
         ("all", "config/policy.json", "eligibility, exclusions, thresholds"),
         ("all", "config/model.json", "architecture and training hyperparameters"),
         ("all", "scripts/01..20_*.py", "one script per stage, re-runnable"),
