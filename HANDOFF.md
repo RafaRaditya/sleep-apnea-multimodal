@@ -40,14 +40,13 @@ Ditulis 24 November 2026; diperbarui 30 November 2026 (Tahap 7g–7h).
 | **7d-2** | **Eksperimen 3 ulang: sah, 30 run di T4** | `artifacts/ablation/seed42-1337-2024_30s/`, diverifikasi `scripts/25_verify_ablation.py` |
 | **7e** | **Eksperimen 4: single/combined/LODO, 36 checkpoint** | `artifacts/exp4/seed42-1337-2024_30s/`, `scripts/27_verify_exp4.py` PASS |
 | **7f** | **Lengan ECG-only Apnea-ECG (terpisah, opsional)** | `artifacts/apnea_ecg_arm/`, verifier `scripts/31_verify_apnea_ecg_arm.py` |
-| **7g** | **Efisiensi §3.5.3: params + ms/window, kedua durasi (CPU)** | `artifacts/aggregate/inference_benchmark.csv`, `efficiency_table.csv`, `scripts/37_benchmark_inference.py` |
+| **7g** | **Efisiensi §3.5.3: params + ms/window, kedua durasi (T4 + CPU)** | `artifacts/aggregate/inference_benchmark.csv`, `efficiency_table.csv`, `scripts/37_benchmark_inference.py` |
 | **7h** | **Bootstrap level subjek Eksperimen 4** | `artifacts/exp4/seed42-1337-2024_30s/exp4_bootstrap_by_seed.csv`, `scripts/35_exp4_bootstrap.py` |
 
 ### Belum dikerjakan (ini pekerjaan berikutnya)
 
 | Pekerjaan | Status | Catatan |
 |---|---|---|
-| **Timing §3.5.3 di GPU** | **belum** — CPU selesai | Angka CPU ada di Tahap 7g (30 s = 4,4–4,8× per window 10 s). Jalankan `scripts/37_benchmark_inference.py --device cuda --repeats 30` di T4 sebelum mengutip latensi GPU. Jangan campur perangkat dalam satu kolom |
 | **Analisis event/AHI §3.5.4** | **belum, opsional** | Butuh total sleep time dan aturan agregasi event; paper menyebutnya analisis sekunder, bukan criterion utama |
 | **Memisahkan harmonisasi dari ukuran kohort** | **belum, di luar cakupan UTS** | Perlu desain kohort yang disamakan; dengan data ini `combined − single` dan `lodo − single` tetap efek konfigurasi dataset |
 | **Bagian Results untuk paper** | **belum** | Paper UTS belum punya Results. Angka yang boleh masuk ada di `LOG_KERJA.md` Tahap 7a–7h; ikuti batas tafsir masing-masing |
@@ -55,7 +54,7 @@ Ditulis 24 November 2026; diperbarui 30 November 2026 (Tahap 7g–7h).
 ### Persis di titik mana kita berhenti
 
 Eksperimen 1, 2, **3**, dan **4** selesai dan sah, ditambah dua pekerjaan pelengkap: efisiensi
-§3.5.3 (CPU) dan bootstrap level subjek untuk Eksperimen 4.
+§3.5.3 (T4, dengan pembanding CPU) dan bootstrap level subjek untuk Eksperimen 4.
 
 Eksperimen 4 dijalankan 28 November di T4 dan lulus `scripts/27_verify_exp4.py` (72 sel, 36
 checkpoint, tidak ada subjek bocor, semua membawa `weights_sha256`). Hasil dan batas tafsirnya di
@@ -287,41 +286,34 @@ Notebook: `notebooks/colab_apnea_ecg_arm.ipynb`. Bundel kecil: `--apnea-only` �
 
 ## 3d. Efisiensi §3.5.3 dan bootstrap Exp 4 (30 Nov 2026)
 
-### Efisiensi — CPU selesai, GPU belum
+### Efisiensi — T4, dengan pembanding CPU
 
 `16_test.py` sempat mencatat waktu per window, tetapi itu satu pass tanpa warm-up, tanpa
 `torch.cuda.synchronize()`, dan sudah termasuk pemuatan sinyal. Karena window 10 s punya tiga kali
 lebih banyak window per rekaman, loading membuat 10 s terlihat mahal dan rasio 30 s/10 s hanya
 tampak 1,7–2,0×. Pengukuran sekarang memakai `scripts/37_benchmark_inference.py`: 512 window
-validasi dimaterialisasi sekali, batch 64, 3 warm-up, 20 pass terukur, sync tiap pass, median per
+validasi dimaterialisasi sekali, batch 64, 3 warm-up, 30 pass terukur, sync tiap pass, median per
 seed lalu mean ± SD antar 3 checkpoint.
 
-| model | params 10 s / 30 s | ms/window 10 s | ms/window 30 s | rasio |
+| model | params 10 s / 30 s | ms/window 10 s (T4) | ms/window 30 s (T4) | rasio |
 |---|---|---|---|---|
-| resp_only | 74,9 k / 81,3 k | 0,222 ± 0,002 | 1,058 ± 0,025 | 4,77× |
-| simple_fusion | 150,7 k / 163,5 k | 0,455 ± 0,012 | 2,121 ± 0,052 | 4,66× |
-| proposed | 217,6 k / 230,4 k | 0,724 ± 0,037 | 3,186 ± 0,031 | 4,40× |
-| ecg_only | 75,9 k / 82,3 k | 0,225 ± 0,002 | 1,085 ± 0,031 | 4,83× |
+| resp_only | 74,9 k / 81,3 k | 0,0103 ± 0,0001 | 0,0391 ± 0,0003 | 3,80× |
+| simple_fusion | 150,7 k / 163,5 k | 0,0204 ± 0,0001 | 0,0785 ± 0,0011 | 3,85× |
+| proposed | 217,6 k / 230,4 k | 0,0307 ± 0,0001 | 0,1185 ± 0,0018 | 3,86× |
+| ecg_only | 75,9 k / 82,3 k | 0,0102 ± 0,0001 | 0,0392 ± 0,0006 | 3,84× |
 
-Perangkat: CPU laptop (Intel64 Family 6 Model 140), PyTorch 2.14.1+cpu. Angka ini **bukan** klaim
-real-time, tidak mencakup loading sinyal, dan harus diukur ulang di T4 sebelum dikutip untuk GPU.
-Parameter 10 s sedikit lebih kecil karena positional embedding lebih pendek. Catatan: run ulang
-saat laptop sibuk memberi rasio 4,4–6,2× dan SD jauh lebih besar; tabel memakai run kontensi
-rendah, dan CPU timing memang sensitif terhadap beban latar.
+Perangkat: **Tesla T4**, PyTorch 2.14.1+cu130. Rasio 30 s/10 s di GPU adalah **3,8×**. Protokol
+yang sama di CPU laptop memberi **4,4–4,8×** dan latensi absolut 22–27× lebih lambat; arsipnya di
+`artifacts/aggregate/benchmark_cpu_laptop/`. Jadi rasionya bergantung perangkat — kutip satu
+perangkat beserta protokolnya, jangan campur CPU dan GPU dalam satu kolom.
 
-**Cara mengukur di T4/Colab.** Upload ke `MyDrive/research/`: `research_cache.zip` yang sudah
-dipakai notebook lain, `research_scripts.zip` yang baru (berisi skrip 35–37), dan
-`research_checkpoints.zip` (±12 MB: `frozen.json` + 24 checkpoint). Extract ketiganya ke
-`/content`, lalu:
-
-```python
-!python scripts/37_benchmark_inference.py --device cuda --repeats 30
-```
-
-Unduh `artifacts/aggregate/inference_benchmark.csv` dan `inference_benchmark_meta.json`, taruh di
-laptop, lalu jalankan `python scripts\36_efficiency_table.py` **di laptop** — skrip itu butuh
-`test_per_seed.csv` dari agregasi yang tidak ada di cache Colab. `resolve_recorded()` sekarang
-menormalkan backslash Windows, jadi `frozen.json` lokal bisa dibuka di Linux.
+Angka ini **bukan** klaim real-time, tidak mencakup loading sinyal, dan tidak otomatis berarti
+biaya per jam rekaman. Parameter 10 s sedikit lebih kecil karena positional embedding lebih pendek.
+Untuk mengulang: `research_scripts.zip` yang berisi skrip 35–37 dan
+`research_checkpoints.zip` sudah tersedia; jalankan
+`python scripts/37_benchmark_inference.py --device cuda --repeats 30` di T4, lalu
+`python scripts\36_efficiency_table.py` **di laptop** karena butuh `test_per_seed.csv`.
+`resolve_recorded()` menormalkan backslash Windows, jadi `frozen.json` lokal bisa dibuka di Linux.
 
 ### Bootstrap Eksperimen 4
 
@@ -485,12 +477,12 @@ Total 10 s yang sudah selesai: ±11 jam.
 | 5 | Durasi mana yang jadi konfigurasi utama untuk Eksperimen 3 dan 4 | **Terjawab** — 30 s, karena 10 s meremehkan model fusion |
 | 6 | ~~Determinisme training~~ | **Terjawab** — `set_determinism()` + SDPA dipaksa ke backend `math` + RNG state di resume. CPU identik sampai hash bobot; CUDA sudah diperbaiki dan dipakai di sweep 28 Nov |
 | 7 | Pembanding Eksperimen 3 | **Terjawab** — `baseline` di perangkat yang sama (T4). Eksperimen 2 seed 42/1337 berjalan di CPU, jadi perbandingan lintas perangkat tidak sah |
-| 8 | Perangkat untuk timing §3.5.3 | **Sebagian** — CPU selesai (Tahap 7g); T4 belum diukur dan wajib dijalankan sebelum mengutip latensi GPU |
+| 8 | ~~Perangkat untuk timing §3.5.3~~ | **Terjawab** — T4 diukur (3,8×), CPU laptop diarsipkan sebagai pembanding (4,4–4,8×); lihat Tahap 7g |
 | 9 | Apakah analisis event/AHI dikerjakan | **Belum, opsional** — butuh total sleep time dan aturan agregasi; paper menempatkannya sebagai analisis sekunder |
 
 **Rekomendasi saya (sudah dijalankan semua, 28 Nov–30 Nov):** sweep ulang Exp 3 dan Exp 4 selesai
-di T4 dan lulus verifier masing-masing; efisiensi CPU dan bootstrap Exp 4 juga selesai. Yang
-tersisa hanyalah pengukuran GPU §3.5.3 dan keputusan penulisan:
+di T4 dan lulus verifier masing-masing; efisiensi T4 dan bootstrap Exp 4 juga selesai. Yang
+tersisa hanyalah keputusan penulisan:
 
 1. Angka acuan Eksperimen 4 adalah **per subjek** (PSG +0,055, UCDDB −0,079), bukan pooled
    (+0,124 / −0,044). Pooled menopang efek hampir dua kali lipat; lihat jebakan #3 di bawah.
@@ -527,7 +519,7 @@ jauh lebih cepat (sebelumnya 112 detik/epoch di GPU, seharusnya 14–24 detik).
    seed 2024 dan seluruh ablation di T4. Urutan operasi floating-point GPU berbeda, jadi
    pembanding harus di perangkat yang sama.
 9. **Timing dari pass test bukan benchmark.** Tanpa warm-up/sync dan dengan loading ikut terhitung,
-   rasio 30 s/10 s terlihat 1,7–2,0× padahal komputasi murninya 4,4–4,8×. Window 10 s punya tiga
+   rasio 30 s/10 s terlihat 1,7–2,0× padahal di T4 komputasi murninya 3,8× (CPU 4,4–4,8×). Window 10 s punya tiga
    kali lebih banyak window per rekaman, jadi loading justru membebani angka 10 s. Pakai
    `scripts/37_benchmark_inference.py`, jangan `inference_ms_per_window` dari `16_test.py`.
 

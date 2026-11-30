@@ -25,6 +25,8 @@ research_scripts.manifest.json
 # Apnea-ECG-only bundle (--apnea-only), for the optional ECG-only arm.
 research_cache_apnea.zip
 research_cache_apnea.manifest.json
+# Frozen checkpoints + frozen.json, for the GPU inference benchmark (§3.5.3).
+research_checkpoints.zip
 
 # Model checkpoints (~10 MB). Regenerate with scripts/15_train.py from config/model.json.
 *.pt

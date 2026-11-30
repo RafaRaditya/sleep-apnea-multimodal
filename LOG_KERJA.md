@@ -39,7 +39,7 @@ Untuk serah-terima ke orang lain: lihat `HANDOFF.md` (urutan baca, status, atura
 | Status Eksperimen 3 | **selesai & sah** (28 Nov, T4): baseline reproduksi Exp 2 dalam batas noise; clipping tidak membantu, filter penting untuk `proposed` (Tahap 7d-2) |
 | Status Eksperimen 4 | **selesai** (28 Nov, T4): 36 checkpoint, verifier PASS; LODO − single per subjek PSG +0,055 / UCDDB −0,079, arahnya mengikuti ukuran kohort (Tahap 7e) |
 | Bootstrap Eksperimen 4 | **selesai** (30 Nov): 2.000 resample subjek; PSG hanya 3 multiset unik, UCDDB 35 (Tahap 7h) |
-| Efisiensi §3.5.3 | **selesai untuk CPU** (30 Nov): 30 s = 4,4–4,8× komputasi per window 10 s; GPU belum diukur ulang (Tahap 7g) |
+| Efisiensi §3.5.3 | **selesai, T4** (30 Nov): 30 s = 3,8× komputasi per window 10 s; CPU pembanding 4,4–4,8× (Tahap 7g) |
 
 ---
 
@@ -1154,7 +1154,7 @@ test, serta reproduksi angka seed 42 30 s yang sudah di-commit dengan nilai iden
 | 7e | Eksperimen 4: konfigurasi dataset (single/combined/LODO) | **selesai** (28 Nov, T4) — 36 checkpoint (72 sel), verifier PASS. LODO dilaporkan pada protokol beku: PSG +0,124, UCDDB −0,044, keduanya mengikuti ukuran kohort (lihat Tahap 7e) |
 | 7 | Analisis komparatif: 4 eksperimen, multi-seed, bootstrap subjek, ablation | **selesai (4/4)** — Eksperimen 1, 2, 3 (sweep ulang), dan 4 selesai; Eksperimen 3 memakai Tahap 7d-2, bukan 7d |
 | opsional | Lengan ECG-only Apnea-ECG terpisah (disetujui dosen) | **selesai** (28 Nov, T4): 30 s 0,680 ± 0,100 · 10 s 0,660 ± 0,108, tapi rapuh per subjek — lihat Tahap 7f |
-| 7g | Efisiensi §3.5.3: parameter count + inference per window, kedua durasi | **selesai untuk CPU** (30 Nov) — warm-up, sync CUDA, 20 pass; GPU perlu dijalankan ulang |
+| 7g | Efisiensi §3.5.3: parameter count + inference per window, kedua durasi | **selesai** (30 Nov) — T4 3,8×, CPU 4,4–4,8×; warm-up, sync CUDA, 30 pass (Tahap 7g) |
 | 7h | Bootstrap level subjek untuk Eksperimen 4 | **selesai** (30 Nov) — PSG 2 subjek/3 resample unik, UCDDB 4/35; lihat batas di Tahap 7h |
 | opsional | Analisis event/AHI §3.5.4 | **belum** — butuh durasi tidur dan aturan agregasi; tetap di luar cakupan UTS |
 | — | Memisahkan efek harmonisasi dari ukuran kohort | **belum, di luar cakupan** — perlu desain kohort yang disamakan |
@@ -1387,11 +1387,11 @@ Eksperimen 2, karena seed 42/1337 Eksperimen 2 berjalan di CPU. Perangkat konsta
 
 ---
 
-### Tahap 7g — Efisiensi komputasi, §3.5.3 (DIJALANKAN 30 Nov 2026, CPU lokal)
+### Tahap 7g — Efisiensi komputasi, §3.5.3 (DIJALANKAN 30 Nov 2026, T4 + pembanding CPU)
 
-**Status: selesai untuk CPU; GPU belum diukur ulang.** Paper meminta *parameter count* dan
-*inference time per window* untuk `proposed` dan ketiga baseline pada kedua durasi, dengan
-perangkat, batch, warm-up, dan pengulangan disebutkan.
+**Status: selesai, GPU dan CPU.** Paper meminta *parameter count* dan *inference time per window*
+untuk `proposed` dan ketiga baseline pada kedua durasi, dengan perangkat, batch, warm-up, dan
+pengulangan disebutkan.
 
 **Timing lama tidak sah dan sudah diganti.** `16_test.py` mencatat satu pass tanpa warm-up, tanpa
 `torch.cuda.synchronize()`, dan sudah termasuk pemuatan sinyal. Pemuatan itu merugikan window 10 s
@@ -1399,39 +1399,40 @@ perangkat, batch, warm-up, dan pengulangan disebutkan.
 1,7–2,0×. Benchmark baru memisahkan loading, memanaskan model, menyinkronkan CUDA, dan mengulang:
 
 ```powershell
-python scripts\37_benchmark_inference.py              # CPU; hasil di artifacts/aggregate/
-python scripts\37_benchmark_inference.py --device cuda --repeats 30   # T4, belum dijalankan
+python scripts\37_benchmark_inference.py --device cuda --repeats 30   # T4 (dipakai di tabel)
+python scripts\37_benchmark_inference.py --repeats 20                 # CPU, arsip pembanding
 python scripts\36_efficiency_table.py
 ```
 
-**Protokol terukur:** 512 window **validasi** (bukan test), dimaterialisasi sekali sehingga loading
-tidak ikut dihitung; batch 64; 3 pass warm-up; 20 pass terukur; setiap pass disinkronkan bila CUDA.
-Per seed diambil median, lalu dilaporkan rata-rata ± SD antar 3 checkpoint seed. Perangkat:
-Intel64 Family 6 Model 140 (CPU laptop), PyTorch 2.14.1+cpu. Metadata lengkap:
+**Protokol terukur (T4):** 512 window **validasi** (bukan test), dimaterialisasi sekali sehingga
+loading tidak ikut dihitung; batch 64; 3 pass warm-up; 30 pass terukur; setiap pass disinkronkan
+dengan CUDA. Per seed diambil median, lalu dilaporkan rata-rata ± SD antar 3 checkpoint seed.
+Perangkat: **Tesla T4**, PyTorch 2.14.1+cu130. Metadata:
 `artifacts/aggregate/inference_benchmark_meta.json`.
 
 | model | params 10 s | params 30 s | ms/window 10 s | ms/window 30 s | rasio |
 |---|---|---|---|---|---|
-| resp_only | 74,9 k | 81,3 k | 0,222 ± 0,002 | 1,058 ± 0,025 | **4,77×** |
-| simple_fusion | 150,7 k | 163,5 k | 0,455 ± 0,012 | 2,121 ± 0,052 | **4,66×** |
-| proposed | 217,6 k | 230,4 k | 0,724 ± 0,037 | 3,186 ± 0,031 | **4,40×** |
-| ecg_only | 75,9 k | 82,3 k | 0,225 ± 0,002 | 1,085 ± 0,031 | **4,83×** |
+| resp_only | 74,9 k | 81,3 k | 0,0103 ± 0,0001 | 0,0391 ± 0,0003 | **3,80×** |
+| simple_fusion | 150,7 k | 163,5 k | 0,0204 ± 0,0001 | 0,0785 ± 0,0011 | **3,85×** |
+| proposed | 217,6 k | 230,4 k | 0,0307 ± 0,0001 | 0,1185 ± 0,0018 | **3,86×** |
+| ecg_only | 75,9 k | 82,3 k | 0,0102 ± 0,0001 | 0,0392 ± 0,0006 | **3,84×** |
 
-**Tiga hal yang boleh diklaim:** (1) biaya komputasi murni per window pada 30 s adalah **4,4–4,8×**
-window 10 s, bukan ~2× seperti tabel lama; (2) parameter 10 s sedikit lebih kecil karena positional
-embedding-nya lebih pendek (217,6 k vs 230,4 k untuk `proposed`), jadi 10 s menghemat keduanya;
-(3) urutan biaya masuk akal — `proposed` > `simple_fusion` > model satu modalitas.
+**Tiga hal yang boleh diklaim:** (1) di T4, biaya komputasi murni per window pada 30 s adalah
+**3,8×** window 10 s, bukan ~2× seperti tabel lama; (2) parameter 10 s sedikit lebih kecil karena
+positional embedding-nya lebih pendek (217,6 k vs 230,4 k untuk `proposed`), jadi 10 s menghemat
+keduanya; (3) urutan biaya masuk akal — `proposed` > `simple_fusion` > model satu modalitas.
 
-**Batas wajib:** ini pengukuran CPU di laptop, bukan T4; angka GPU harus dijalankan ulang dengan
-skrip yang sama sebelum dikutip. Waktu per window **bukan** klaim real-time, tidak mencakup
-pemuatan sinyal, dan tidak otomatis berarti biaya per jam rekaman. Angka AUC di tabel efisiensi
-tetap berasal dari training campuran CPU/T4 (Tahap 7c), jadi kolom waktu dan kolom AUC tidak
-sepenuhnya seperangkat.
+**Perangkat menentukan angkanya.** Protokol yang sama di CPU laptop memberi rasio **4,4–4,8×** dan
+latensi absolut sekitar 22–27× lebih lambat (arsip:
+`artifacts/aggregate/benchmark_cpu_laptop/`). Jadi rasio 30 s/10 s bukan konstanta arsitektur:
+CPU menskalakan lebih buruk daripada GPU pada window panjang. Kutip satu perangkat beserta
+protokolnya, jangan campur CPU dan GPU dalam satu kolom.
 
-**Satu run ulang saat laptop sedang sibuk memberi rasio 4,4–6,2× dengan SD jauh lebih besar**
-(`proposed` 10 s 1,24 ms vs 0,72 ms di tabel). Tabel di atas adalah run dengan kontensi rendah;
-CPU timing sensitif terhadap beban latar. Itu alasan tambahan untuk mengukur di GPU dan selalu
-menyertakan protokol + perangkat, bukan hanya satu angka.
+**Batas wajib:** waktu per window **bukan** klaim real-time, tidak mencakup pemuatan sinyal, dan
+tidak otomatis berarti biaya per jam rekaman. Angka AUC di tabel efisiensi berasal dari training
+campuran CPU/T4 (Tahap 7c); kolom waktu berasal dari inference di T4, jadi keduanya tidak
+sepenuhnya seperangkat. Untuk CPU, satu run ulang saat laptop sibuk memberi 4,4–6,2× dengan SD
+jauh lebih besar, jadi angka CPU hanya sah dengan catatan kontensi.
 
 ### Tahap 7h — Bootstrap level subjek untuk Eksperimen 4 (DIJALANKAN 30 Nov 2026)
 

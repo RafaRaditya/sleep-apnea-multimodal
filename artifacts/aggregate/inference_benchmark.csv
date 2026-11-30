@@ -1,25 +1,25 @@
 seed,duration_s,model,params,device,device_name,batch_size,warmup,repeats,windows,batches,ms_per_window_mean,ms_per_window_sd,ms_per_window_median,ms_per_window_min
-42,10,proposed,217602,cpu,"Intel64 Family 6 Model 140 Stepping 2, GenuineIntel | AMD64",64,3,20,512,8,0.6957,0.0345,0.6809,0.6582
-42,10,ecg_only,75906,cpu,"Intel64 Family 6 Model 140 Stepping 2, GenuineIntel | AMD64",64,3,20,512,8,0.2338,0.0356,0.2231,0.1974
-42,10,resp_only,74946,cpu,"Intel64 Family 6 Model 140 Stepping 2, GenuineIntel | AMD64",64,3,20,512,8,0.2356,0.0359,0.2227,0.1934
-42,10,simple_fusion,150658,cpu,"Intel64 Family 6 Model 140 Stepping 2, GenuineIntel | AMD64",64,3,20,512,8,0.4542,0.0384,0.4442,0.4007
-1337,10,proposed,217602,cpu,"Intel64 Family 6 Model 140 Stepping 2, GenuineIntel | AMD64",64,3,20,512,8,0.7552,0.0627,0.7444,0.6602
-1337,10,ecg_only,75906,cpu,"Intel64 Family 6 Model 140 Stepping 2, GenuineIntel | AMD64",64,3,20,512,8,0.2353,0.0292,0.2274,0.2039
-1337,10,resp_only,74946,cpu,"Intel64 Family 6 Model 140 Stepping 2, GenuineIntel | AMD64",64,3,20,512,8,0.2269,0.0192,0.2192,0.2032
-1337,10,simple_fusion,150658,cpu,"Intel64 Family 6 Model 140 Stepping 2, GenuineIntel | AMD64",64,3,20,512,8,0.4626,0.0411,0.4534,0.4104
-2024,10,proposed,217602,cpu,"Intel64 Family 6 Model 140 Stepping 2, GenuineIntel | AMD64",64,3,20,512,8,0.7466,0.0689,0.7456,0.6271
-2024,10,ecg_only,75906,cpu,"Intel64 Family 6 Model 140 Stepping 2, GenuineIntel | AMD64",64,3,20,512,8,0.2294,0.0217,0.2239,0.1965
-2024,10,resp_only,74946,cpu,"Intel64 Family 6 Model 140 Stepping 2, GenuineIntel | AMD64",64,3,20,512,8,0.2335,0.0273,0.2232,0.1946
-2024,10,simple_fusion,150658,cpu,"Intel64 Family 6 Model 140 Stepping 2, GenuineIntel | AMD64",64,3,20,512,8,0.4641,0.0421,0.4687,0.4107
-42,30,proposed,230402,cpu,"Intel64 Family 6 Model 140 Stepping 2, GenuineIntel | AMD64",64,3,20,512,8,3.1853,0.1299,3.1801,2.86
-42,30,ecg_only,82306,cpu,"Intel64 Family 6 Model 140 Stepping 2, GenuineIntel | AMD64",64,3,20,512,8,1.1202,0.0662,1.1163,0.9915
-42,30,resp_only,81346,cpu,"Intel64 Family 6 Model 140 Stepping 2, GenuineIntel | AMD64",64,3,20,512,8,1.0962,0.0694,1.0833,0.9272
-42,30,simple_fusion,163458,cpu,"Intel64 Family 6 Model 140 Stepping 2, GenuineIntel | AMD64",64,3,20,512,8,2.0739,0.1037,2.0608,1.8921
-1337,30,proposed,230402,cpu,"Intel64 Family 6 Model 140 Stepping 2, GenuineIntel | AMD64",64,3,20,512,8,3.1522,0.1225,3.1578,2.9293
-1337,30,ecg_only,82306,cpu,"Intel64 Family 6 Model 140 Stepping 2, GenuineIntel | AMD64",64,3,20,512,8,1.0935,0.065,1.0845,0.997
-1337,30,resp_only,81346,cpu,"Intel64 Family 6 Model 140 Stepping 2, GenuineIntel | AMD64",64,3,20,512,8,1.0475,0.0755,1.0336,0.9282
-1337,30,simple_fusion,163458,cpu,"Intel64 Family 6 Model 140 Stepping 2, GenuineIntel | AMD64",64,3,20,512,8,2.1174,0.0976,2.1448,1.9738
-2024,30,proposed,230402,cpu,"Intel64 Family 6 Model 140 Stepping 2, GenuineIntel | AMD64",64,3,20,512,8,3.2971,0.2729,3.2186,2.9402
-2024,30,ecg_only,82306,cpu,"Intel64 Family 6 Model 140 Stepping 2, GenuineIntel | AMD64",64,3,20,512,8,1.0539,0.0505,1.0541,0.976
-2024,30,resp_only,81346,cpu,"Intel64 Family 6 Model 140 Stepping 2, GenuineIntel | AMD64",64,3,20,512,8,1.0602,0.0694,1.0578,0.9571
-2024,30,simple_fusion,163458,cpu,"Intel64 Family 6 Model 140 Stepping 2, GenuineIntel | AMD64",64,3,20,512,8,2.1294,0.1115,2.1572,1.9487
+42,10,proposed,217602,cuda,Tesla T4,64,3,30,512,8,0.0332,0.0051,0.0308,0.0298
+42,10,ecg_only,75906,cuda,Tesla T4,64,3,30,512,8,0.0102,0.0003,0.0103,0.0096
+42,10,resp_only,74946,cuda,Tesla T4,64,3,30,512,8,0.0101,0.0004,0.0103,0.0094
+42,10,simple_fusion,150658,cuda,Tesla T4,64,3,30,512,8,0.0202,0.0004,0.0203,0.0186
+1337,10,proposed,217602,cuda,Tesla T4,64,3,30,512,8,0.0308,0.0005,0.0307,0.0298
+1337,10,ecg_only,75906,cuda,Tesla T4,64,3,30,512,8,0.01,0.0003,0.0102,0.0095
+1337,10,resp_only,74946,cuda,Tesla T4,64,3,30,512,8,0.0102,0.0004,0.0103,0.0094
+1337,10,simple_fusion,150658,cuda,Tesla T4,64,3,30,512,8,0.0205,0.0006,0.0204,0.0189
+2024,10,proposed,217602,cuda,Tesla T4,64,3,30,512,8,0.0308,0.0004,0.0306,0.0299
+2024,10,ecg_only,75906,cuda,Tesla T4,64,3,30,512,8,0.0101,0.0004,0.0102,0.0093
+2024,10,resp_only,74946,cuda,Tesla T4,64,3,30,512,8,0.0101,0.0003,0.0102,0.0093
+2024,10,simple_fusion,150658,cuda,Tesla T4,64,3,30,512,8,0.0205,0.0004,0.0205,0.0188
+42,30,proposed,230402,cuda,Tesla T4,64,3,30,512,8,0.1168,0.0007,0.1169,0.1158
+42,30,ecg_only,82306,cuda,Tesla T4,64,3,30,512,8,0.0386,0.0003,0.0385,0.0379
+42,30,resp_only,81346,cuda,Tesla T4,64,3,30,512,8,0.0387,0.0003,0.0388,0.038
+42,30,simple_fusion,163458,cuda,Tesla T4,64,3,30,512,8,0.0774,0.0006,0.0774,0.0763
+1337,30,proposed,230402,cuda,Tesla T4,64,3,30,512,8,0.1181,0.0008,0.1181,0.1164
+1337,30,ecg_only,82306,cuda,Tesla T4,64,3,30,512,8,0.0394,0.0004,0.0394,0.039
+1337,30,resp_only,81346,cuda,Tesla T4,64,3,30,512,8,0.0392,0.0003,0.0391,0.0385
+1337,30,simple_fusion,163458,cuda,Tesla T4,64,3,30,512,8,0.0787,0.0009,0.0786,0.077
+2024,30,proposed,230402,cuda,Tesla T4,64,3,30,512,8,0.1204,0.0009,0.1205,0.1187
+2024,30,ecg_only,82306,cuda,Tesla T4,64,3,30,512,8,0.0398,0.0005,0.0397,0.0388
+2024,30,resp_only,81346,cuda,Tesla T4,64,3,30,512,8,0.0394,0.0003,0.0394,0.039
+2024,30,simple_fusion,163458,cuda,Tesla T4,64,3,30,512,8,0.0798,0.0007,0.0796,0.0787

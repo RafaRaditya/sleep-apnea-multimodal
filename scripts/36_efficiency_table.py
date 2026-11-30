@@ -69,7 +69,8 @@ def main() -> None:
             continue
         d = pd.read_csv(path)[["model", "test_roc_auc"]].copy()
         d["duration"] = label
-        auc.append(d.groupby(["model", "duration"], as_index=False).test_roc_auc.mean())
+        auc.append(d.groupby(["model", "duration"], as_index=False).test_roc_auc
+                   .mean().round(4))
     auc = pd.concat(auc, ignore_index=True) if auc else pd.DataFrame(
         columns=["model", "duration", "test_roc_auc"])
 

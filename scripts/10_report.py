@@ -851,17 +851,22 @@ def build() -> str:
           f'torch {html.escape(str(meta.get("torch_version", "?")))}. '
           'Per-window time on this device is not a real-time claim and does not include signal '
           'loading or recording-level aggregation.</div>')
-        a('<div class="note"><b>The 10 s window buys more than the old table suggested.</b> Pure '
-          'compute per window is 4.4–4.8× higher at 30 s, while the incidental test-pass timing '
+        ratios = pd.to_numeric(show["30 s / 10 s"], errors="coerce").dropna()
+        ratio_txt = (f"{ratios.min():.1f}–{ratios.max():.1f}×" if len(ratios) else "n/a")
+        a(f'<div class="note"><b>The 10 s window buys more than the old table suggested.</b> Pure '
+          f'compute per window is {ratio_txt} higher at 30 s on '
+          f'{html.escape(device.get("name", "this device"))}, while the incidental test-pass timing '
           'gave only 1.7–2.0×. The difference is data loading: 10 s has three times as many '
           'windows per recording, so loading inflated its per-window number. Parameter count also '
           'falls slightly at 10 s because the learned positional embeddings are shorter '
           '(e.g. 217.6 k vs 230.4 k for <code>proposed</code>). The performance side is unchanged: '
           '30 s still helps the fusion models and does not help the single-modality ones.</div>')
-        a('<div class="note"><b>Device caveat.</b> These timings are CPU (the machine that holds the '
-          'checkpoints). The paper asks for the measurement device to be stated; rerun '
-          '<code>scripts/37_benchmark_inference.py --device cuda</code> on a T4 before quoting GPU '
-          'latency. Do not mix CPU and GPU timings in one column.</div>')
+        a('<div class="note"><b>Device dependence.</b> The table above is measured on the device '
+          'named in the protocol note. The same script on the laptop CPU gives the same ordering '
+          'but a wider ratio (4.4–4.8×), archived in '
+          '<code>artifacts/aggregate/benchmark_cpu_laptop/</code>. Absolute latency and the '
+          '30 s/10 s ratio are both device-dependent; quote one device with its protocol and do '
+          'not mix CPU and GPU timings in one column.</div>')
     else:
         a('<div class="note">The efficiency table is missing; run '
           '<code>scripts/37_benchmark_inference.py</code> then '
@@ -999,11 +1004,11 @@ def build() -> str:
                    "the test unit: 6 subjects per split (2 PSG, 4 UCDDB), so seed-level SD measures "
                    "split sensitivity, not run-to-run variance, and the PSG bootstrap has only three "
                    "distinct resamples."},
-        {"Limitation": "Efficiency is measured per window on one device",
-         "Detail": "Section 3.5.3 is reported from a warm-up, synchronised, repeated benchmark on the "
-                   "CPU that holds the checkpoints (4.4–4.8× more compute per window at 30 s than "
-                   "10 s). GPU latency must be re-measured on the target device; per-window time is "
-                   "not a real-time claim and excludes signal loading and recording-level aggregation."},
+        {"Limitation": "Efficiency depends on the measurement device",
+         "Detail": "Section 3.5.3 is reported from a warm-up, synchronised, repeated benchmark. On a "
+                   "T4 the 30 s window costs 3.8× the compute per window of 10 s; on the laptop CPU "
+                   "the same protocol gives 4.4–4.8×. Per-window time is not a real-time claim and "
+                   "excludes signal loading and recording-level aggregation."},
         {"Limitation": "SD across seeds is split sensitivity, not run-to-run variance",
          "Detail": "Each seed is a different subject-level split, so the SD measures how much the "
                    "conclusion depends on which subjects land in validation/test. With 6 test subjects, "

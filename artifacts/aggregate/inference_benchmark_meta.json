@@ -2,19 +2,19 @@
   "protocol": {
     "inputs": "validation windows, materialised once; data loading excluded",
     "warmup_passes": 3,
-    "timed_passes": 20,
+    "timed_passes": 30,
     "aggregation": "per-window time within each pass; mean, SD, median across passes",
     "synchronisation": "torch.cuda.synchronize() after every pass on CUDA",
     "batch_size": 64,
     "windows": 512
   },
   "device": {
-    "type": "cpu",
-    "name": "Intel64 Family 6 Model 140 Stepping 2, GenuineIntel | AMD64"
+    "type": "cuda",
+    "name": "Tesla T4"
   },
-  "torch_version": "2.14.1+cpu",
-  "python_version": "3.12.4",
-  "platform": "Windows-11-10.0.26200-SP0",
-  "run_at": "2026-11-30 08:58:04",
+  "torch_version": "2.14.1+cu130",
+  "python_version": "3.13.16",
+  "platform": "Linux-6.6.159+-x86_64-with-glibc2.39",
+  "run_at": "2026-11-30 10:34:30",
   "checkpoints": "frozen validation checkpoints, used unchanged"
 }
