@@ -173,9 +173,12 @@ def resolve_recorded(path: Path | str) -> Path:
     """Turn a recorded path back into a usable one, on Windows as well as Linux.
 
     `ROOT / "/abs/path"` is only absolute on POSIX; on Windows a leading backslash keeps
-    the current drive and silently drops it. So absolute paths are used as-is.
+    the current drive and silently drops it. So absolute paths are used as-is. Recorded
+    paths may also carry Windows separators from a freeze created on Windows and then be
+    opened on Linux (Colab), where a backslash is an ordinary filename character; those
+    are normalised to forward slashes before resolution.
     """
-    p = Path(path)
+    p = Path(str(path).replace("\\", "/"))
     return p if p.is_absolute() else ROOT / p
 
 

@@ -305,7 +305,23 @@ seed lalu mean ± SD antar 3 checkpoint.
 
 Perangkat: CPU laptop (Intel64 Family 6 Model 140), PyTorch 2.14.1+cpu. Angka ini **bukan** klaim
 real-time, tidak mencakup loading sinyal, dan harus diukur ulang di T4 sebelum dikutip untuk GPU.
-Parameter 10 s sedikit lebih kecil karena positional embedding lebih pendek.
+Parameter 10 s sedikit lebih kecil karena positional embedding lebih pendek. Catatan: run ulang
+saat laptop sibuk memberi rasio 4,4–6,2× dan SD jauh lebih besar; tabel memakai run kontensi
+rendah, dan CPU timing memang sensitif terhadap beban latar.
+
+**Cara mengukur di T4/Colab.** Upload ke `MyDrive/research/`: `research_cache.zip` yang sudah
+dipakai notebook lain, `research_scripts.zip` yang baru (berisi skrip 35–37), dan
+`research_checkpoints.zip` (±12 MB: `frozen.json` + 24 checkpoint). Extract ketiganya ke
+`/content`, lalu:
+
+```python
+!python scripts/37_benchmark_inference.py --device cuda --repeats 30
+```
+
+Unduh `artifacts/aggregate/inference_benchmark.csv` dan `inference_benchmark_meta.json`, taruh di
+laptop, lalu jalankan `python scripts\36_efficiency_table.py` **di laptop** — skrip itu butuh
+`test_per_seed.csv` dari agregasi yang tidak ada di cache Colab. `resolve_recorded()` sekarang
+menormalkan backslash Windows, jadi `frozen.json` lokal bisa dibuka di Linux.
 
 ### Bootstrap Eksperimen 4
 

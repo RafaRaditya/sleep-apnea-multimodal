@@ -1428,6 +1428,11 @@ pemuatan sinyal, dan tidak otomatis berarti biaya per jam rekaman. Angka AUC di 
 tetap berasal dari training campuran CPU/T4 (Tahap 7c), jadi kolom waktu dan kolom AUC tidak
 sepenuhnya seperangkat.
 
+**Satu run ulang saat laptop sedang sibuk memberi rasio 4,4–6,2× dengan SD jauh lebih besar**
+(`proposed` 10 s 1,24 ms vs 0,72 ms di tabel). Tabel di atas adalah run dengan kontensi rendah;
+CPU timing sensitif terhadap beban latar. Itu alasan tambahan untuk mengukur di GPU dan selalu
+menyertakan protokol + perangkat, bukan hanya satu angka.
+
 ### Tahap 7h — Bootstrap level subjek untuk Eksperimen 4 (DIJALANKAN 30 Nov 2026)
 
 **Status: selesai.** `scripts/35_exp4_bootstrap.py` melakukan 2.000 resample level subjek pada set
