@@ -1,7 +1,7 @@
 # HANDOFF — Sleep Apnea Multimodal
 
 Dokumen ini untuk orang yang melanjutkan pekerjaan ini. Bukan pengganti log; ini pintu masuknya.
-Ditulis 24 November 2026.
+Ditulis 24 November 2026; diperbarui 30 November 2026 (Tahap 7g–7h).
 
 ---
 
@@ -38,23 +38,31 @@ Ditulis 24 November 2026.
 | **7d** | **Eksperimen 3: ablation preprocessing, 30 run di T4 (sweep pertama, SALAH)** | `artifacts/ablation/seed42-1337-2024_30s/` — sudah **ditimpa** sweep yang sah |
 | **7d-0** | **Perbaikan bug seed + determinisme** | `scripts/24_determinism_check.py`, `artifacts/determinism/` |
 | **7d-2** | **Eksperimen 3 ulang: sah, 30 run di T4** | `artifacts/ablation/seed42-1337-2024_30s/`, diverifikasi `scripts/25_verify_ablation.py` |
+| **7e** | **Eksperimen 4: single/combined/LODO, 36 checkpoint** | `artifacts/exp4/seed42-1337-2024_30s/`, `scripts/27_verify_exp4.py` PASS |
+| **7f** | **Lengan ECG-only Apnea-ECG (terpisah, opsional)** | `artifacts/apnea_ecg_arm/`, verifier `scripts/31_verify_apnea_ecg_arm.py` |
+| **7g** | **Efisiensi §3.5.3: params + ms/window, kedua durasi (CPU)** | `artifacts/aggregate/inference_benchmark.csv`, `efficiency_table.csv`, `scripts/37_benchmark_inference.py` |
+| **7h** | **Bootstrap level subjek Eksperimen 4** | `artifacts/exp4/seed42-1337-2024_30s/exp4_bootstrap_by_seed.csv`, `scripts/35_exp4_bootstrap.py` |
 
 ### Belum dikerjakan (ini pekerjaan berikutnya)
 
-| Eksperimen paper | Status | Catatan |
+| Pekerjaan | Status | Catatan |
 |---|---|---|
-| **Eksperimen 3 ulang** — ablation preprocessing | **selesai & sah (28 Nov, T4)** | Baseline mereproduksi Eksperimen 2 dalam batas noise. Clipping tidak membantu `proposed`; filter berperan besar. Detail + batas tafsir: `LOG_KERJA.md` Tahap 7d-2 |
-| **Eksperimen 4** — single- vs combined-dataset training, LODO 2 arah | **selesai** (28 Nov, T4) | 36 checkpoint (72 sel), verifier PASS. LODO − single per subjek: PSG +0,055, UCDDB −0,079 (pooled: +0,124 / −0,044) — arahnya mengikuti ukuran kohort. Justifikasi pengecualian normalisasi lama terbantah; rincian di bagian "Eksperimen 4" di bawah |
-| Lengan ECG-only Apnea-ECG | **selesai (28 Nov, T4), terpisah & opsional** | 30 s 0,680 ± 0,100 · 10 s 0,660 ± 0,108. Rapuh per subjek: pada seed 1337 pooled 0,782 tetapi rata-rata per subjek hanya 0,380. Rincian di bagian "Lengan Apnea-ECG" |
+| **Timing §3.5.3 di GPU** | **belum** — CPU selesai | Angka CPU ada di Tahap 7g (30 s = 4,4–4,8× per window 10 s). Jalankan `scripts/37_benchmark_inference.py --device cuda --repeats 30` di T4 sebelum mengutip latensi GPU. Jangan campur perangkat dalam satu kolom |
+| **Analisis event/AHI §3.5.4** | **belum, opsional** | Butuh total sleep time dan aturan agregasi event; paper menyebutnya analisis sekunder, bukan criterion utama |
+| **Memisahkan harmonisasi dari ukuran kohort** | **belum, di luar cakupan UTS** | Perlu desain kohort yang disamakan; dengan data ini `combined − single` dan `lodo − single` tetap efek konfigurasi dataset |
+| **Bagian Results untuk paper** | **belum** | Paper UTS belum punya Results. Angka yang boleh masuk ada di `LOG_KERJA.md` Tahap 7a–7h; ikuti batas tafsir masing-masing |
 
 ### Persis di titik mana kita berhenti
 
-Eksperimen 1, 2, **3**, dan **4** selesai dan sah.
+Eksperimen 1, 2, **3**, dan **4** selesai dan sah, ditambah dua pekerjaan pelengkap: efisiensi
+§3.5.3 (CPU) dan bootstrap level subjek untuk Eksperimen 4.
 
 Eksperimen 4 dijalankan 28 November di T4 dan lulus `scripts/27_verify_exp4.py` (72 sel, 36
 checkpoint, tidak ada subjek bocor, semua membawa `weights_sha256`). Hasil dan batas tafsirnya di
-bagian 3b di atas serta `LOG_KERJA.md` Tahap 7e. Ringkasnya: LODO − single PSG +0,124, UCDDB
-−0,044, dan arahnya mengikuti ukuran kohort (r=+0,631), bukan transfer lintas dataset.
+bagian 3b di atas serta `LOG_KERJA.md` Tahap 7e. **Angka acuannya per subjek:** LODO − single PSG
++0,055, UCDDB −0,079 (pooled memberi +0,124 / −0,044), dan arahnya mengikuti ukuran kohort
+(r=+0,631), bukan transfer lintas dataset. Bootstrap 30 November menegaskan ketidakpastian tidak
+bisa dipersempit dengan menambah resample: PSG hanya punya 2 subjek test (3 multiset unik).
 
 Eksperimen 3 dijalankan ulang 28 November di T4 setelah bug seed dan non-determinisme CUDA
 diperbaiki. `scripts/25_verify_ablation.py` lulus: 30 direktori run, tidak ada smoke, dan
@@ -277,6 +285,38 @@ Notebook: `notebooks/colab_apnea_ecg_arm.ipynb`. Bundel kecil: `--apnea-only` �
 
 ---
 
+## 3d. Efisiensi §3.5.3 dan bootstrap Exp 4 (30 Nov 2026)
+
+### Efisiensi — CPU selesai, GPU belum
+
+`16_test.py` sempat mencatat waktu per window, tetapi itu satu pass tanpa warm-up, tanpa
+`torch.cuda.synchronize()`, dan sudah termasuk pemuatan sinyal. Karena window 10 s punya tiga kali
+lebih banyak window per rekaman, loading membuat 10 s terlihat mahal dan rasio 30 s/10 s hanya
+tampak 1,7–2,0×. Pengukuran sekarang memakai `scripts/37_benchmark_inference.py`: 512 window
+validasi dimaterialisasi sekali, batch 64, 3 warm-up, 20 pass terukur, sync tiap pass, median per
+seed lalu mean ± SD antar 3 checkpoint.
+
+| model | params 10 s / 30 s | ms/window 10 s | ms/window 30 s | rasio |
+|---|---|---|---|---|
+| resp_only | 74,9 k / 81,3 k | 0,222 ± 0,002 | 1,058 ± 0,025 | 4,77× |
+| simple_fusion | 150,7 k / 163,5 k | 0,455 ± 0,012 | 2,121 ± 0,052 | 4,66× |
+| proposed | 217,6 k / 230,4 k | 0,724 ± 0,037 | 3,186 ± 0,031 | 4,40× |
+| ecg_only | 75,9 k / 82,3 k | 0,225 ± 0,002 | 1,085 ± 0,031 | 4,83× |
+
+Perangkat: CPU laptop (Intel64 Family 6 Model 140), PyTorch 2.14.1+cpu. Angka ini **bukan** klaim
+real-time, tidak mencakup loading sinyal, dan harus diukur ulang di T4 sebelum dikutip untuk GPU.
+Parameter 10 s sedikit lebih kecil karena positional embedding lebih pendek.
+
+### Bootstrap Eksperimen 4
+
+2.000 resample level subjek, protokol beku, checkpoint sama (hanya skor ulang). Batasnya adalah unit
+test, bukan jumlah resample: PSG 2 subjek → **3 multiset unik**, UCDDB 4 subjek → **35**. Rata-rata
+12 sel (4 model × 3 seed), per subjek: PSG single 0,574, combined 0,572, LODO 0,629 (rentang batas
+0,314–0,802); UCDDB single 0,702, combined 0,691, LODO 0,623 (0,339–0,878). Arah temuan Tahap 7e
+tidak berubah; jangan menyajikan interval PSG sebagai estimasi presisi.
+
+---
+
 ## 4. Aturan yang tidak boleh dilanggar
 
 1. **Test dibaca sekali per seed.** Threshold dan checkpoint dibekukan di `frozen.json`
@@ -429,9 +469,12 @@ Total 10 s yang sudah selesai: ±11 jam.
 | 5 | Durasi mana yang jadi konfigurasi utama untuk Eksperimen 3 dan 4 | **Terjawab** — 30 s, karena 10 s meremehkan model fusion |
 | 6 | ~~Determinisme training~~ | **Terjawab** — `set_determinism()` + SDPA dipaksa ke backend `math` + RNG state di resume. CPU identik sampai hash bobot; CUDA sudah diperbaiki dan dipakai di sweep 28 Nov |
 | 7 | Pembanding Eksperimen 3 | **Terjawab** — `baseline` di perangkat yang sama (T4). Eksperimen 2 seed 42/1337 berjalan di CPU, jadi perbandingan lintas perangkat tidak sah |
+| 8 | Perangkat untuk timing §3.5.3 | **Sebagian** — CPU selesai (Tahap 7g); T4 belum diukur dan wajib dijalankan sebelum mengutip latensi GPU |
+| 9 | Apakah analisis event/AHI dikerjakan | **Belum, opsional** — butuh total sleep time dan aturan agregasi; paper menempatkannya sebagai analisis sekunder |
 
-**Rekomendasi saya (sudah dijalankan semua, 28 Nov):** sweep ulang Exp 3 dan Exp 4 selesai di T4
-dan lulus verifier masing-masing. Yang tersisa hanyalah keputusan penulisan:
+**Rekomendasi saya (sudah dijalankan semua, 28 Nov–30 Nov):** sweep ulang Exp 3 dan Exp 4 selesai
+di T4 dan lulus verifier masing-masing; efisiensi CPU dan bootstrap Exp 4 juga selesai. Yang
+tersisa hanyalah pengukuran GPU §3.5.3 dan keputusan penulisan:
 
 1. Angka acuan Eksperimen 4 adalah **per subjek** (PSG +0,055, UCDDB −0,079), bukan pooled
    (+0,124 / −0,044). Pooled menopang efek hampir dua kali lipat; lihat jebakan #3 di bawah.
@@ -467,6 +510,10 @@ jauh lebih cepat (sebelumnya 112 detik/epoch di GPU, seharusnya 14–24 detik).
 8. **Beda perangkat membuat angka tidak sebanding.** Seed 42/1337 Eksperimen 2 berjalan di CPU,
    seed 2024 dan seluruh ablation di T4. Urutan operasi floating-point GPU berbeda, jadi
    pembanding harus di perangkat yang sama.
+9. **Timing dari pass test bukan benchmark.** Tanpa warm-up/sync dan dengan loading ikut terhitung,
+   rasio 30 s/10 s terlihat 1,7–2,0× padahal komputasi murninya 4,4–4,8×. Window 10 s punya tiga
+   kali lebih banyak window per rekaman, jadi loading justru membebani angka 10 s. Pakai
+   `scripts/37_benchmark_inference.py`, jangan `inference_ms_per_window` dari `16_test.py`.
 
 ---
 
@@ -477,10 +524,13 @@ Konteks_Penelitian_Sleep_Apnea.md   aturan acuan (rencana vs hasil)
 LOG_KERJA.md                        log lengkap per tahap + angka aktual
 paper RM (1).pdf                    paper UTS
 config/                             policy.json (eligibility), model.json (hyperparameter)
-scripts/                            01..20, satu skrip per tahap
+scripts/                            01..37, satu skrip per tahap/analisis
 artifacts/                          semua keluaran: audit, splits, windows, signals,
                                     normalization, pilot, train, test, calibration,
-                                    offset_probe, aggregate
+                                    offset_probe, aggregate, ablation, exp4, apnea_ecg_arm
+artifacts/aggregate/inference_benchmark.csv   timing §3.5.3 (protokol + perangkat)
+artifacts/aggregate/efficiency_table.csv      params + ms/window, 10 s vs 30 s
+artifacts/exp4/.../exp4_bootstrap_by_seed.csv bootstrap Exp 4 per sel
 reports/stage_report.html           tampilan visual semua tahap
 dataset-rm/, ucddb/, slpdb/, apnea-ecg/   data mentah
 ```
@@ -489,6 +539,7 @@ dataset-rm/, ucddb/, slpdb/, apnea-ecg/   data mentah
 
 ## 10. Kalau kamu hanya punya 15 menit
 
-Baca `LOG_KERJA.md` bagian **1** (ringkasan satu halaman), **5** (batasan), dan **Tahap 7b**
-(hasil multi-seed). Lalu buka `reports/stage_report.html` bagian Stage 7. Itu sudah cukup untuk
-tahu posisi dan hasil utamanya. Setelah itu baru baca aturan acuan sebelum mengubah apa pun.
+Baca `LOG_KERJA.md` bagian **1** (ringkasan satu halaman), **5** (batasan), **Tahap 7b** (hasil
+multi-seed), lalu **Tahap 7e–7h** (Eksperimen 4, Apnea-ECG, efisiensi, bootstrap). Buka
+`reports/stage_report.html` Stage 7–7h. Itu sudah cukup untuk tahu posisi dan hasil utamanya.
+Setelah itu baru baca aturan acuan sebelum mengubah apa pun.

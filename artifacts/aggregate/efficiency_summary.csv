@@ -1,0 +1,9 @@
+model,duration,params_k,device,device_name,batch_size,windows,warmup,repeats,n_seeds,ms_per_window_mean,ms_per_window_sd,ms_within_seed_sd
+ecg_only,10s,75.9,cpu,"Intel64 Family 6 Model 140 Stepping 2, GenuineIntel | AMD64",64,512,3,20,3,0.2248,0.0023,0.0288
+ecg_only,30s,82.3,cpu,"Intel64 Family 6 Model 140 Stepping 2, GenuineIntel | AMD64",64,512,3,20,3,1.085,0.0311,0.0606
+proposed,10s,217.6,cpu,"Intel64 Family 6 Model 140 Stepping 2, GenuineIntel | AMD64",64,512,3,20,3,0.7236,0.037,0.0554
+proposed,30s,230.4,cpu,"Intel64 Family 6 Model 140 Stepping 2, GenuineIntel | AMD64",64,512,3,20,3,3.1855,0.0308,0.1751
+resp_only,10s,74.9,cpu,"Intel64 Family 6 Model 140 Stepping 2, GenuineIntel | AMD64",64,512,3,20,3,0.2217,0.0022,0.0275
+resp_only,30s,81.3,cpu,"Intel64 Family 6 Model 140 Stepping 2, GenuineIntel | AMD64",64,512,3,20,3,1.0582,0.0249,0.0714
+simple_fusion,10s,150.7,cpu,"Intel64 Family 6 Model 140 Stepping 2, GenuineIntel | AMD64",64,512,3,20,3,0.4554,0.0124,0.0405
+simple_fusion,30s,163.5,cpu,"Intel64 Family 6 Model 140 Stepping 2, GenuineIntel | AMD64",64,512,3,20,3,2.1209,0.0524,0.1043

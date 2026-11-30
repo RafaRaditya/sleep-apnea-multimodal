@@ -106,7 +106,11 @@ def build() -> str:
       '<div><a href="#s6c">Stage 6c — per-record offset probe</a></div>'
       '<div><a href="#s7">Stage 7 — multi-seed comparison</a></div>'
       '<div><a href="#s7b">Stage 7b — 10 s vs 30 s</a></div>'
+      '<div><a href="#s7d2">Stage 7d-2 — preprocessing ablation (Exp. 3)</a></div>'
       '<div><a href="#s7e">Stage 7e — dataset configuration (Exp. 4)</a></div>'
+      '<div><a href="#s7f">Stage 7f — ECG-only Apnea-ECG arm</a></div>'
+      '<div><a href="#s7g">Stage 7g — computational efficiency</a></div>'
+      '<div><a href="#s7h">Stage 7h — Experiment 4 bootstrap CI</a></div>'
       '<div><a href="#decisions">Decisions &amp; exclusions</a></div>'
       '<div><a href="#decisions-detail">Decision log</a></div>'
       '<div><a href="#limits">Limitations</a></div>'
@@ -746,6 +750,157 @@ def build() -> str:
     else:
         a('<div class="note">Experiment 4 has not been run yet.</div>')
 
+    # ---------------- Stage 7d-2: preprocessing ablation (Experiment 3)
+    a('<h2 id="s7d2">Stage 7d-2 — preprocessing ablation (Experiment 3)</h2>')
+    ablation = ART / "ablation" / "seed42-1337-2024_30s"
+    if (ablation / "ablation_per_seed.csv").exists():
+        per = pd.read_csv(ablation / "ablation_per_seed.csv")
+        base = per[per.arm.eq("baseline")][["model", "seed", "val_roc_auc", "test_roc_auc"]] \
+            .rename(columns={"val_roc_auc": "val_base", "test_roc_auc": "test_base"})
+        d = per.merge(base, on=["model", "seed"], how="left")
+        d = d[d.arm.ne("baseline")].copy()
+        d["val_delta"] = d.val_roc_auc - d.val_base
+        d["test_delta"] = d.test_roc_auc - d.test_base
+        rows = []
+        for (arm, model), g in d.groupby(["arm", "model"]):
+            rows.append({
+                "arm": arm,
+                "model": model,
+                "val Δ mean ± SD": f"{g.val_delta.mean():+.3f} ± {g.val_delta.std(ddof=1):.3f}",
+                "val > 0": f"{int((g.val_delta > 0).sum())}/3",
+                "test Δ mean ± SD": f"{g.test_delta.mean():+.3f} ± {g.test_delta.std(ddof=1):.3f}",
+                "test > 0": f"{int((g.test_delta > 0).sum())}/3",
+            })
+        a('<p class="sub">30 s, three seeds, 5 arms × 2 models. Delta is the paired difference '
+          'from the same-device <code>baseline</code> arm per seed, not from Experiment 2 (two of '
+          'its seeds ran on CPU). The first sweep was discarded because a seed bug trained every '
+          'arm on seed 42\'s split; <code>scripts/25_verify_ablation.py</code> gates this artefact '
+          'and fails on the old sweep or on smoke folders.</p>')
+        a(table(pd.DataFrame(rows)))
+        a('<div class="note"><b>What survives the sign test.</b> For <code>proposed</code>, removing '
+          'clipping does not help (−0.029 validation) and clipping per record is worse (−0.056); '
+          'the filter matters most (−0.195 validation, −0.108 test, lower in 3/3 seeds on both '
+          'splits). The <code>resp_only</code> gains from per-record normalisation and clipping '
+          'come entirely from seed 42 and are not claimable. Two caveats: 10 of 30 runs picked '
+          'epoch 1 as the best checkpoint, and <code>best_epoch</code> correlates with validation '
+          'AUC, so part of the arm spread is training length. The "no filter" arm still uses '
+          '<code>resample_poly</code>, so it tests <i>added</i> filtering, not the absence of all '
+          'filtering.</div>')
+    else:
+        a('<div class="note">The ablation artefacts are missing.</div>')
+
+    # ---------------- Stage 7f: ECG-only Apnea-ECG arm
+    a('<h2 id="s7f">Stage 7f — ECG-only Apnea-ECG arm (separate, optional)</h2>')
+    apnea_rows = []
+    for duration in (10, 30):
+        path = ART / "apnea_ecg_arm" / f"seed42-1337-2024_{duration}s" / "apnea_ecg_summary.csv"
+        if not path.exists():
+            continue
+        s = pd.read_csv(path).iloc[0]
+        apnea_rows.append({
+            "duration": f"{duration} s",
+            "test AUC": f"{s.test_roc_auc:.4f} ± {s.test_roc_auc_sd:.4f}",
+            "sensitivity": f"{s.test_sensitivity:.4f} ± {s.test_sensitivity_sd:.4f}",
+            "specificity": f"{s.test_specificity:.4f} ± {s.test_specificity_sd:.4f}",
+            "F1": f"{s.test_f1:.4f} ± {s.test_f1_sd:.4f}",
+            "test subjects": int(s.test_subjects),
+        })
+    if apnea_rows:
+        a('<p class="sub">Apnea-ECG has no respiratory channel, so it is excluded from the '
+          'multimodal path and reported here only. Labels are per minute, the test split has 10 '
+          'subjects, and these numbers are <b>not comparable</b> to the multimodal tables.</p>')
+        a(table(pd.DataFrame(apnea_rows), num_cols=["test subjects"]))
+        a('<div class="note"><b>Pooled AUC overstates this arm.</b> Per-seed 30 s analysis: seed 42 '
+          'pooled 0.583 with mean per-subject AUC 0.543; seed 1337 pooled 0.782 but mean per-subject '
+          'only 0.380; seed 2024 pooled 0.674, mean per-subject 0.675. On seed 1337 the score '
+          'separates subjects from each other rather than apnoea inside a recording, and the subject '
+          'with the most apnoea (a04, 92% positive) scores 0.140. Some test subjects have one class '
+          'only (c04, x04, x29), so their AUC is undefined. The honest conclusion is that ECG alone '
+          'is not sufficient under this protocol; do not quote 0.68 without the per-subject '
+          '0.38–0.67 range.</div>')
+    else:
+        a('<div class="note">The Apnea-ECG arm artefacts are missing.</div>')
+
+    # ---------------- Stage 7g: computational efficiency
+    a('<h2 id="s7g">Stage 7g — computational efficiency (Section 3.5.3)</h2>')
+    eff_path = ART / "aggregate" / "efficiency_table.csv"
+    if eff_path.exists():
+        eff = pd.read_csv(eff_path)
+        meta_path = ART / "aggregate" / "inference_benchmark_meta.json"
+        meta = json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.exists() else {}
+        show = eff[["model", "params_k_10s", "params_k_30s",
+                    "ms_per_window_mean_10s", "ms_per_window_mean_30s",
+                    "ms_ratio_30_over_10", "test_roc_auc_10s", "test_roc_auc_30s",
+                    "auc_change_30_minus_10"]].copy()
+        show.columns = ["model", "params (k) 10 s", "params (k) 30 s",
+                        "ms/window 10 s", "ms/window 30 s", "30 s / 10 s",
+                        "test AUC 10 s", "test AUC 30 s", "Δ AUC"]
+        a('<p class="sub">Parameter count and inference time per window, both durations, all four '
+          'models. Timing comes from <code>scripts/37_benchmark_inference.py</code>: validation '
+          'windows materialised once (loading excluded), warm-up passes, CUDA synchronisation, and '
+          'repeated passes summarised by mean ± SD across three seed checkpoints. It is not the '
+          'single un-synchronised timing recorded during the test pass.</p>')
+        a(table(show, num_cols=[c for c in show.columns if c != "model"]))
+        protocol = meta.get("protocol", {})
+        device = meta.get("device", {})
+        a(f'<div class="note"><b>Protocol.</b> Device: <code>{html.escape(device.get("type", "?"))}'
+          f' — {html.escape(device.get("name", "?"))}</code>; batch '
+          f'{protocol.get("batch_size", "?")}, {protocol.get("windows", "?")} windows, '
+          f'{protocol.get("warmup_passes", "?")} warm-up passes, '
+          f'{protocol.get("timed_passes", "?")} timed passes, '
+          f'torch {html.escape(str(meta.get("torch_version", "?")))}. '
+          'Per-window time on this device is not a real-time claim and does not include signal '
+          'loading or recording-level aggregation.</div>')
+        a('<div class="note"><b>The 10 s window buys more than the old table suggested.</b> Pure '
+          'compute per window is 4.4–4.8× higher at 30 s, while the incidental test-pass timing '
+          'gave only 1.7–2.0×. The difference is data loading: 10 s has three times as many '
+          'windows per recording, so loading inflated its per-window number. Parameter count also '
+          'falls slightly at 10 s because the learned positional embeddings are shorter '
+          '(e.g. 217.6 k vs 230.4 k for <code>proposed</code>). The performance side is unchanged: '
+          '30 s still helps the fusion models and does not help the single-modality ones.</div>')
+        a('<div class="note"><b>Device caveat.</b> These timings are CPU (the machine that holds the '
+          'checkpoints). The paper asks for the measurement device to be stated; rerun '
+          '<code>scripts/37_benchmark_inference.py --device cuda</code> on a T4 before quoting GPU '
+          'latency. Do not mix CPU and GPU timings in one column.</div>')
+    else:
+        a('<div class="note">The efficiency table is missing; run '
+          '<code>scripts/37_benchmark_inference.py</code> then '
+          '<code>scripts/36_efficiency_table.py</code>.</div>')
+
+    # ---------------- Stage 7h: Experiment 4 bootstrap CI
+    a('<h2 id="s7h">Stage 7h — Experiment 4 bootstrap confidence intervals</h2>')
+    boot_path = exp4 / "exp4_bootstrap_by_seed.csv"
+    if boot_path.exists():
+        boot = pd.read_csv(boot_path)
+        g = boot.groupby(["target", "config"]).agg(
+            n_subjects=("n_subjects", "first"),
+            distinct_resamples=("distinct_resamples", "first"),
+            subj_median=("subj_median", "mean"),
+            pooled_median=("pooled_median", "mean"),
+            subj_lo=("subj_lo95", "min"),
+            subj_hi=("subj_hi95", "max"),
+        ).round(4).reset_index()
+        g.columns = ["target", "config", "subjects", "distinct resamples",
+                     "mean per-subject AUC", "mean pooled AUC",
+                     "lowest CI end", "highest CI end"]
+        a('<p class="sub">Subject-level bootstrap (2,000 resamples) of the Experiment 4 test sets, '
+          'run on the frozen normalisation protocol. Intervals are reported beside '
+          '<code>distinct_resamples</code> because the test unit, not the resample count, is the '
+          'binding constraint here.</p>')
+        a(table(g, num_cols=["subjects", "distinct resamples", "mean per-subject AUC",
+                             "mean pooled AUC", "lowest CI end", "highest CI end"]))
+        a('<div class="note"><b>Read the resample count before the interval.</b> PSG has 2 test '
+          'subjects, so resampling with replacement yields only 3 distinct multisets: the '
+          '"95% interval" is a restatement of three values, not an estimate. UCDDB has 4 subjects '
+          'and 35 distinct multisets. The endpoint columns are the minimum lower bound and maximum '
+          'upper bound across the 12 model × seed cells in each (target, config), not a single '
+          'interval; the full per-cell intervals are in '
+          '<code>exp4_bootstrap_by_seed.csv</code>. Do not present these as precise uncertainty '
+          'estimates.</div>')
+    else:
+        a('<div class="note">The Experiment 4 bootstrap table is missing; run '
+          '<code>scripts/35_exp4_bootstrap.py</code>.</div>')
+
     # ---------------- decisions
     a('<h2 id="decisions">Decisions &amp; exclusions</h2>')
     policy = json.loads((ROOT / "config" / "policy.json").read_text(encoding="utf-8"))
@@ -838,10 +993,17 @@ def build() -> str:
          "Detail": "z-scoring per record lifts test AUC 0.526 → 0.671 for proposed but lowers "
                    "validation 0.644 → 0.601. It was chosen after seeing test and hurts the split not "
                    "used to choose it, so it must not be reported as the headline metric."},
-        {"Limitation": "Three seeds, one window duration",
-         "Detail": "Model comparison (Experiment 1) now has 3 seeds at 10 s, reported as mean ± SD. "
-                   "The 30 s condition (Experiment 2), preprocessing ablation (Experiment 3), and "
-                   "single- vs combined-dataset training plus LODO (Experiment 4) have not been run."},
+        {"Limitation": "Three seeds, two window durations; the evaluation unit stays thin",
+         "Detail": "Experiment 1 has 3 seeds at 10 s; Experiment 2 adds 30 s; Experiment 3 reran the "
+                   "ablation on a T4; Experiment 4 adds single/combined/LODO. The limiting factor is "
+                   "the test unit: 6 subjects per split (2 PSG, 4 UCDDB), so seed-level SD measures "
+                   "split sensitivity, not run-to-run variance, and the PSG bootstrap has only three "
+                   "distinct resamples."},
+        {"Limitation": "Efficiency is measured per window on one device",
+         "Detail": "Section 3.5.3 is reported from a warm-up, synchronised, repeated benchmark on the "
+                   "CPU that holds the checkpoints (4.4–4.8× more compute per window at 30 s than "
+                   "10 s). GPU latency must be re-measured on the target device; per-window time is "
+                   "not a real-time claim and excludes signal loading and recording-level aggregation."},
         {"Limitation": "SD across seeds is split sensitivity, not run-to-run variance",
          "Detail": "Each seed is a different subject-level split, so the SD measures how much the "
                    "conclusion depends on which subjects land in validation/test. With 6 test subjects, "
@@ -905,6 +1067,18 @@ def build() -> str:
         ("Stage 7e", "artifacts/exp4/seed42-1337-2024_30s/exp4_runs.csv",
          "one row per run: cohort, threshold, val and test metrics"),
         ("Stage 7e", "scripts/27_verify_exp4.py", "cohort and provenance gate for Experiment 4"),
+        ("Stage 7e", "artifacts/exp4/seed42-1337-2024_30s/exp4_bootstrap_by_seed.csv",
+         "subject-level bootstrap per cell, with distinct-resample count"),
+        ("Stage 7d-2", "artifacts/ablation/seed42-1337-2024_30s/ablation_per_seed.csv",
+         "5 preprocessing arms × 2 models × 3 seeds, per-seed metrics"),
+        ("Stage 7d-2", "scripts/25_verify_ablation.py", "ablation artefact gate"),
+        ("Stage 7f", "artifacts/apnea_ecg_arm/seed42-1337-2024_30s/apnea_ecg_summary.csv",
+         "ECG-only Apnea-ECG arm, separate protocol"),
+        ("Stage 7g", "artifacts/aggregate/inference_benchmark.csv",
+         "warm-up, synchronised, repeated per-window timings"),
+        ("Stage 7g", "artifacts/aggregate/efficiency_table.csv",
+         "params and ms/window, both durations, benchmark protocol"),
+        ("Stage 7g", "scripts/37_benchmark_inference.py", "Section 3.5.3 measurement"),
         ("Stage 7e", "scripts/30_run_apnea_ecg_arm.py", "ECG-only Apnea-ECG arm, separate tables"),
         ("all", "config/policy.json", "eligibility, exclusions, thresholds"),
         ("all", "config/model.json", "architecture and training hyperparameters"),

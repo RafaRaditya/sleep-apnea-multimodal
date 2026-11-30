@@ -8,6 +8,10 @@ the single test-set read for the seed (Section 3.5.2, "test used once").
 Metrics: accuracy, sensitivity, specificity, precision, F1, ROC-AUC. AUC is computed
 from the probability scores, not from thresholded labels.
 
+The per-window time recorded here is incidental to the test pass (no warm-up, no CUDA
+synchronisation, includes data loading). Section 3.5.3 timings come from
+scripts/37_benchmark_inference.py; do not tabulate this field as the benchmark.
+
 AUC is decomposed two extra ways because pooled AUC and per-subject AUC disagree when
 each subject has its own score offset: pooled (all windows together, the headline),
 mean per-subject AUC (each subject ranked separately, then averaged), and
