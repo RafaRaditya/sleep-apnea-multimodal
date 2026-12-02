@@ -47,3 +47,6 @@ desktop.ini
 
 # Local agent state (per-machine, not part of the research record)
 .commandcode/
+
+# Archived pre-audit v1 outputs kept locally for reference only
+artifacts/_legacy_v1/
