@@ -50,3 +50,7 @@ desktop.ini
 
 # Archived pre-audit v1 outputs kept locally for reference only
 artifacts/_legacy_v1/
+
+# Generated handoff bundle (scripts/38_make_paper_figures_and_handoff.py).
+# The markdown and the 300 DPI figures it packages stay tracked.
+reports/handoff_results_discussion.zip
