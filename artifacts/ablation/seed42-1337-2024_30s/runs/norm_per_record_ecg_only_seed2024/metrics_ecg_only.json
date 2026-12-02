@@ -1,0 +1,140 @@
+{
+  "model": "ecg_only",
+  "params": 82178,
+  "duration_s": 30,
+  "seed": 2024,
+  "checkpoint_metric": "val_roc_auc",
+  "weights_sha256": "019c0e742a5747d9bcc28181605b54fd94b99e823d0b6d9116b9604fe5ba9fee",
+  "train_windows": 42082,
+  "train_subjects": 28,
+  "val_windows": 6611,
+  "val_subjects": 8,
+  "best_epoch": 1,
+  "best_val_loss": 0.7158,
+  "best_val_roc_auc": 0.615,
+  "epochs_run": 5,
+  "history": [
+    {
+      "epoch": 1,
+      "train_loss": 0.615,
+      "val_loss": 0.7158,
+      "val_roc_auc": 0.615,
+      "lr": 0.000299,
+      "train_s": 7.9,
+      "val_s": 0.7,
+      "weights_sha256": "019c0e742a5747d9bcc28181605b54fd94b99e823d0b6d9116b9604fe5ba9fee"
+    },
+    {
+      "epoch": 2,
+      "train_loss": 0.4605,
+      "val_loss": 0.814,
+      "val_roc_auc": 0.5494,
+      "lr": 0.000289,
+      "train_s": 7.5,
+      "val_s": 0.6,
+      "weights_sha256": "3e7555e695344de82c63c79db02cd6fecb47a540b2923f432f77cb48cb42db49"
+    },
+    {
+      "epoch": 3,
+      "train_loss": 0.4248,
+      "val_loss": 0.8197,
+      "val_roc_auc": 0.5931,
+      "lr": 0.000268,
+      "train_s": 7.8,
+      "val_s": 0.6,
+      "weights_sha256": "941488c135c27522c80a1041e946e1c6ae9ab1cbb3ec271c9d77f6d6b9876dd8"
+    },
+    {
+      "epoch": 4,
+      "train_loss": 0.4029,
+      "val_loss": 1.0537,
+      "val_roc_auc": 0.5544,
+      "lr": 0.000239,
+      "train_s": 7.7,
+      "val_s": 0.6,
+      "weights_sha256": "bb6e6f07667a0080fd9751c8b9fc238a7337ff9de6c3b333ce24327e40398d8b"
+    },
+    {
+      "epoch": 5,
+      "train_loss": 0.3902,
+      "val_loss": 0.9314,
+      "val_roc_auc": 0.5623,
+      "lr": 0.000203,
+      "train_s": 7.3,
+      "val_s": 0.6,
+      "weights_sha256": "fc11697459db630c81fe8ed8dec5c158ed0e9db4d47d14cbc744d1493f443e1b"
+    }
+  ],
+  "class_weights": [
+    0.6299,
+    2.4241
+  ],
+  "threshold": 0.23,
+  "threshold_val_f1": 0.4448,
+  "val_overall": {
+    "accuracy": 0.4986,
+    "sensitivity": 0.876,
+    "specificity": 0.3863,
+    "precision": 0.2981,
+    "f1": 0.4448,
+    "roc_auc": 0.615,
+    "tp": 1328,
+    "tn": 1968,
+    "fp": 3127,
+    "fn": 188,
+    "n": 6611,
+    "positives": 1516
+  },
+  "val_by_dataset": {
+    "Apnea-ECG": {
+      "accuracy": 0.7968,
+      "sensitivity": 0.795,
+      "specificity": 0.7983,
+      "precision": 0.7505,
+      "f1": 0.7721,
+      "roc_auc": 0.836,
+      "tp": 698,
+      "tn": 918,
+      "fp": 232,
+      "fn": 180,
+      "n": 2028,
+      "positives": 878
+    },
+    "MIT-BIH_PSG": {
+      "accuracy": 0.3942,
+      "sensitivity": 1.0,
+      "specificity": 0.0193,
+      "precision": 0.3869,
+      "f1": 0.558,
+      "roc_auc": 0.4356,
+      "tp": 450,
+      "tn": 14,
+      "fp": 713,
+      "fn": 0,
+      "n": 1177,
+      "positives": 450
+    },
+    "UCDDB": {
+      "accuracy": 0.357,
+      "sensitivity": 0.9574,
+      "specificity": 0.3219,
+      "precision": 0.0762,
+      "f1": 0.1412,
+      "roc_auc": 0.7196,
+      "tp": 180,
+      "tn": 1036,
+      "fp": 2182,
+      "fn": 8,
+      "n": 3406,
+      "positives": 188
+    }
+  },
+  "inference_ms_per_window": 0.077,
+  "checkpoint": "artifacts/ablation/seed42-1337-2024_30s/runs/norm_per_record_ecg_only_seed2024/checkpoints/ecg_only.pt",
+  "arm": "norm_per_record",
+  "arm_spec": {
+    "source": "main",
+    "clip": "fixed",
+    "norm": "per_record"
+  }
+}

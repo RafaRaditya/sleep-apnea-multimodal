@@ -1,5 +1,5 @@
 model,pooled_auc,mean_subject_auc,min_subject_auc,max_subject_auc,within_subject_auc,subjects_scored
-resp_only,0.7345,0.7484,0.6354,0.833,0.7121,6
-proposed,0.5261,0.7328,0.5303,0.8524,0.672,6
-simple_fusion,0.4498,0.6709,0.4745,0.8596,0.6039,6
-ecg_only,0.359,0.5537,0.427,0.618,0.5051,6
+resp_only,0.8933,0.7351,0.488,0.8742,0.6629,8
+proposed,0.8752,0.7542,0.5871,0.8597,0.6627,8
+simple_fusion,0.8349,0.7275,0.5238,0.861,0.6314,8
+ecg_only,0.5125,0.5265,0.4265,0.6108,0.504,8

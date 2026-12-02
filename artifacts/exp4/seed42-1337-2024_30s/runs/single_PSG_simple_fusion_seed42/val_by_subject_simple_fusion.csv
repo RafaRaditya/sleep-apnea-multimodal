@@ -1,3 +1,3 @@
 subject_id,dataset,windows,positive_rate,accuracy,sensitivity,specificity,precision,f1,roc_auc,tp,tn,fp,fn,n,positives
-slp03,MIT-BIH_PSG,719,0.3352,0.4047,0.9793,0.1151,0.3581,0.5244,0.6169,236,55,423,5,719,241
-slp41,MIT-BIH_PSG,779,0.0,0.0231,,0.0231,0.0,,,0,18,761,0,779,0
+slp04,MIT-BIH_PSG,719,0.4409,0.5869,0.7445,0.4627,0.5221,0.6138,0.6258,236,186,216,81,719,317
+slp16,MIT-BIH_PSG,694,0.4251,0.6297,0.8237,0.4862,0.5424,0.6541,0.7628,243,194,205,52,694,295

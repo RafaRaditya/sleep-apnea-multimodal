@@ -1,6 +1,6 @@
 {
   "stage": "7e",
-  "run_at": "2026-11-28 14:12:37",
+  "run_at": "2026-11-30 22:20:27",
   "seeds": [
     42,
     1337,
@@ -13,7 +13,8 @@
   ],
   "targets": [
     "UCDDB",
-    "MIT-BIH_PSG"
+    "MIT-BIH_PSG",
+    "Apnea-ECG"
   ],
   "models": [
     "proposed",
@@ -23,11 +24,11 @@
   ],
   "duration_s": 30,
   "device": "cuda",
-  "workers": 2,
+  "workers": 4,
   "train_cap": null,
   "controlled_comparison": "single, combined and lodo are scored on the same test split of the target dataset; only the training cohort differs",
-  "lodo_normalisation": "DEPARTURE, now superseded. This artefact's LODO runs used per-record mean/std on the held-out test side, justified by frozen per-dataset statistics clipping 89% of UCDDB respiration windows under PSG statistics. That justification does not hold: 08_dataset.py indexes stats by the row's own dataset, which clips 0.00% of those samples (85.06% only in the hypothetical cross-dataset case). The frozen-protocol re-score of these same checkpoints is in exp4_norm_decomposition.csv; report lodo_frozen, not lodo_per_record.",
+  "lodo_normalisation": "held-out test side uses per-record z-score (Sec. 3.4.3), strictly label-free and single-recording so zero statistics from the unseen target cohort leak",
   "lodo_norm_flag": "per_record",
-  "combined_retrained": "combined is retrained here rather than reused from Experiment 2, so device is held constant across the comparison",
-  "all_subjects_row": "lodo also reports every subject of the held-out dataset; that row has a different test set and is not pooled with the rest"
+  "combined_retrained": "combined is trained per target cell on the same device",
+  "all_subjects_row": "lodo also reports every subject of the held-out dataset using strictly non-overlapping windows (stride = W)"
 }

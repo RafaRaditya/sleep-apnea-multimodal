@@ -1,0 +1,180 @@
+{
+  "model": "proposed",
+  "params": 230146,
+  "duration_s": 30,
+  "seed": 2024,
+  "checkpoint_metric": "val_roc_auc",
+  "weights_sha256": "96991847713e9bfc9845254c81f3bfa6c49a00dda2fc3212d497fd9944d357de",
+  "train_windows": 36106,
+  "train_subjects": 24,
+  "val_windows": 4583,
+  "val_subjects": 6,
+  "best_epoch": 7,
+  "best_val_loss": 0.5345,
+  "best_val_roc_auc": 0.8173,
+  "epochs_run": 11,
+  "history": [
+    {
+      "epoch": 1,
+      "train_loss": 0.5474,
+      "val_loss": 0.5129,
+      "val_roc_auc": 0.782,
+      "lr": 0.000299,
+      "train_s": 16.4,
+      "val_s": 0.6,
+      "weights_sha256": "483f63be6f69c33c5184a8ad8c955dfad8af652468c0860442054a03ff26952a"
+    },
+    {
+      "epoch": 2,
+      "train_loss": 0.464,
+      "val_loss": 0.4997,
+      "val_roc_auc": 0.8108,
+      "lr": 0.000289,
+      "train_s": 15.8,
+      "val_s": 0.5,
+      "weights_sha256": "d7945780870652c0a4a15c29959514762137b57aad01af3c05359df792344189"
+    },
+    {
+      "epoch": 3,
+      "train_loss": 0.432,
+      "val_loss": 0.6153,
+      "val_roc_auc": 0.8068,
+      "lr": 0.000268,
+      "train_s": 16.2,
+      "val_s": 0.5,
+      "weights_sha256": "c2f1cfda91f3b8c6995607f83df877c6ef1a333a2de3554eed7dae417c7d4ba6"
+    },
+    {
+      "epoch": 4,
+      "train_loss": 0.4145,
+      "val_loss": 0.5074,
+      "val_roc_auc": 0.7962,
+      "lr": 0.000239,
+      "train_s": 15.8,
+      "val_s": 0.5,
+      "weights_sha256": "9da779c4f91021ab58940302131560f1f22ae26bb5d22768ef9ed122a4443601"
+    },
+    {
+      "epoch": 5,
+      "train_loss": 0.398,
+      "val_loss": 0.5034,
+      "val_roc_auc": 0.8167,
+      "lr": 0.000203,
+      "train_s": 15.9,
+      "val_s": 0.5,
+      "weights_sha256": "a3d8a17533f20a963484c02a2bc3f671de0d9317b349060466267b2a9567e826"
+    },
+    {
+      "epoch": 6,
+      "train_loss": 0.3839,
+      "val_loss": 0.533,
+      "val_roc_auc": 0.8001,
+      "lr": 0.000162,
+      "train_s": 15.9,
+      "val_s": 0.5,
+      "weights_sha256": "8fc792e010806e2c5871de22745c271597ecad8e6e974a3fab42c423a23e75dd"
+    },
+    {
+      "epoch": 7,
+      "train_loss": 0.3787,
+      "val_loss": 0.5345,
+      "val_roc_auc": 0.8173,
+      "lr": 0.000121,
+      "train_s": 16.6,
+      "val_s": 0.5,
+      "weights_sha256": "96991847713e9bfc9845254c81f3bfa6c49a00dda2fc3212d497fd9944d357de"
+    },
+    {
+      "epoch": 8,
+      "train_loss": 0.3661,
+      "val_loss": 0.6027,
+      "val_roc_auc": 0.8137,
+      "lr": 8.2e-05,
+      "train_s": 16.1,
+      "val_s": 0.6,
+      "weights_sha256": "b9a39454acbb2daf6fc1d3014d145e3f28cde04cc52016ee5c3fbf9adc538949"
+    },
+    {
+      "epoch": 9,
+      "train_loss": 0.3607,
+      "val_loss": 0.5701,
+      "val_roc_auc": 0.8069,
+      "lr": 4.8e-05,
+      "train_s": 15.9,
+      "val_s": 0.5,
+      "weights_sha256": "1fc2bfef3b89dba0b9ef994828523c07ecb4779fce3794813bafd291c2691552"
+    },
+    {
+      "epoch": 10,
+      "train_loss": 0.3536,
+      "val_loss": 0.5657,
+      "val_roc_auc": 0.8023,
+      "lr": 2.2e-05,
+      "train_s": 16.4,
+      "val_s": 0.5,
+      "weights_sha256": "20864aacda6f30863f4d5882a225e3e2d6cdb146dbb01449e2e62db1c50d1ac9"
+    },
+    {
+      "epoch": 11,
+      "train_loss": 0.3498,
+      "val_loss": 0.5801,
+      "val_roc_auc": 0.8058,
+      "lr": 6e-06,
+      "train_s": 16.1,
+      "val_s": 0.5,
+      "weights_sha256": "7d394bbd0dc0b3051ba44ebdb3d4d4c7574b8160547d99b3d71f04104e9805fa"
+    }
+  ],
+  "class_weights": [
+    0.6104,
+    2.765
+  ],
+  "threshold": 0.195,
+  "threshold_val_f1": 0.4565,
+  "val_overall": {
+    "accuracy": 0.7589,
+    "sensitivity": 0.7273,
+    "specificity": 0.764,
+    "precision": 0.3326,
+    "f1": 0.4565,
+    "roc_auc": 0.8173,
+    "tp": 464,
+    "tn": 3014,
+    "fp": 931,
+    "fn": 174,
+    "n": 4583,
+    "positives": 638
+  },
+  "val_by_dataset": {
+    "MIT-BIH_PSG": {
+      "accuracy": 0.6296,
+      "sensitivity": 0.78,
+      "specificity": 0.5365,
+      "precision": 0.5102,
+      "f1": 0.6169,
+      "roc_auc": 0.6837,
+      "tp": 351,
+      "tn": 390,
+      "fp": 337,
+      "fn": 99,
+      "n": 1177,
+      "positives": 450
+    },
+    "UCDDB": {
+      "accuracy": 0.8036,
+      "sensitivity": 0.6011,
+      "specificity": 0.8154,
+      "precision": 0.1598,
+      "f1": 0.2525,
+      "roc_auc": 0.8233,
+      "tp": 113,
+      "tn": 2624,
+      "fp": 594,
+      "fn": 75,
+      "n": 3406,
+      "positives": 188
+    }
+  },
+  "inference_ms_per_window": 0.119,
+  "checkpoint": "artifacts/exp4/seed42-1337-2024_30s/runs/lodo_APN_proposed_seed2024/checkpoints/proposed.pt"
+}

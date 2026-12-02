@@ -1,0 +1,170 @@
+{
+  "model": "ecg_only",
+  "params": 82178,
+  "duration_s": 30,
+  "seed": 1337,
+  "checkpoint_metric": "val_roc_auc",
+  "weights_sha256": "280216dd395b5c9e432b23642511a990cc946dda728b9efbd896724e3a0df26e",
+  "train_windows": 42080,
+  "train_subjects": 28,
+  "val_windows": 6482,
+  "val_subjects": 8,
+  "best_epoch": 4,
+  "best_val_loss": 0.7043,
+  "best_val_roc_auc": 0.674,
+  "epochs_run": 8,
+  "history": [
+    {
+      "epoch": 1,
+      "train_loss": 0.6267,
+      "val_loss": 0.6516,
+      "val_roc_auc": 0.5844,
+      "lr": 0.000299,
+      "train_s": 8.1,
+      "val_s": 0.7,
+      "weights_sha256": "7327948b6e9361eb3b9eb4f7c638cd8eead841b3e9a28c632bd26d40c8dc26ba"
+    },
+    {
+      "epoch": 2,
+      "train_loss": 0.5095,
+      "val_loss": 0.7173,
+      "val_roc_auc": 0.6733,
+      "lr": 0.000289,
+      "train_s": 8.1,
+      "val_s": 0.5,
+      "weights_sha256": "084db7463e2b688099723d7572ec891393acda9cc19eeb1d7fac440c97fb06e5"
+    },
+    {
+      "epoch": 3,
+      "train_loss": 0.4779,
+      "val_loss": 0.804,
+      "val_roc_auc": 0.5806,
+      "lr": 0.000268,
+      "train_s": 7.4,
+      "val_s": 0.6,
+      "weights_sha256": "7007c67f07db51e90eadf5cafc73b9fab0ac225f60970ab05c0c5a5ba7327252"
+    },
+    {
+      "epoch": 4,
+      "train_loss": 0.4564,
+      "val_loss": 0.7043,
+      "val_roc_auc": 0.674,
+      "lr": 0.000239,
+      "train_s": 7.7,
+      "val_s": 0.5,
+      "weights_sha256": "280216dd395b5c9e432b23642511a990cc946dda728b9efbd896724e3a0df26e"
+    },
+    {
+      "epoch": 5,
+      "train_loss": 0.4437,
+      "val_loss": 0.8586,
+      "val_roc_auc": 0.6246,
+      "lr": 0.000203,
+      "train_s": 7.7,
+      "val_s": 0.5,
+      "weights_sha256": "4e22a6a42674747c95b80411657d891423a2ff7433b6a5386f5fd36c30aa9e13"
+    },
+    {
+      "epoch": 6,
+      "train_loss": 0.4323,
+      "val_loss": 0.9236,
+      "val_roc_auc": 0.6193,
+      "lr": 0.000162,
+      "train_s": 7.4,
+      "val_s": 0.6,
+      "weights_sha256": "829e3a8d6b393c3efe72a9b6cf8c6cd2d4a482ead1d5e2a44e9efe1165f3a861"
+    },
+    {
+      "epoch": 7,
+      "train_loss": 0.4261,
+      "val_loss": 0.7873,
+      "val_roc_auc": 0.6512,
+      "lr": 0.000121,
+      "train_s": 7.7,
+      "val_s": 0.6,
+      "weights_sha256": "242015d9bfb0fe4a3eb323652869292b178c6fb2b1aa684967f2f4e6202a527e"
+    },
+    {
+      "epoch": 8,
+      "train_loss": 0.4201,
+      "val_loss": 0.8479,
+      "val_roc_auc": 0.6712,
+      "lr": 8.2e-05,
+      "train_s": 7.7,
+      "val_s": 0.6,
+      "weights_sha256": "791a317ad25124b691371e17f00de320dd99c002f3225e3f176f600a2c976607"
+    }
+  ],
+  "class_weights": [
+    0.6295,
+    2.4312
+  ],
+  "threshold": 0.165,
+  "threshold_val_f1": 0.4904,
+  "val_overall": {
+    "accuracy": 0.5832,
+    "sensitivity": 0.7884,
+    "specificity": 0.5131,
+    "precision": 0.3559,
+    "f1": 0.4904,
+    "roc_auc": 0.674,
+    "tp": 1300,
+    "tn": 2480,
+    "fp": 2353,
+    "fn": 349,
+    "n": 6482,
+    "positives": 1649
+  },
+  "val_by_dataset": {
+    "Apnea-ECG": {
+      "accuracy": 0.4348,
+      "sensitivity": 0.9548,
+      "specificity": 0.0455,
+      "precision": 0.4282,
+      "f1": 0.5912,
+      "roc_auc": 0.3299,
+      "tp": 802,
+      "tn": 51,
+      "fp": 1071,
+      "fn": 38,
+      "n": 1962,
+      "positives": 840
+    },
+    "MIT-BIH_PSG": {
+      "accuracy": 0.4294,
+      "sensitivity": 0.7701,
+      "specificity": 0.1659,
+      "precision": 0.4166,
+      "f1": 0.5407,
+      "roc_auc": 0.5178,
+      "tp": 402,
+      "tn": 112,
+      "fp": 563,
+      "fn": 120,
+      "n": 1197,
+      "positives": 522
+    },
+    "UCDDB": {
+      "accuracy": 0.7262,
+      "sensitivity": 0.3345,
+      "specificity": 0.7632,
+      "precision": 0.1178,
+      "f1": 0.1742,
+      "roc_auc": 0.6052,
+      "tp": 96,
+      "tn": 2317,
+      "fp": 719,
+      "fn": 191,
+      "n": 3323,
+      "positives": 287
+    }
+  },
+  "inference_ms_per_window": 0.085,
+  "checkpoint": "artifacts/ablation/seed42-1337-2024_30s/runs/no_filter_ecg_only_seed1337/checkpoints/ecg_only.pt",
+  "arm": "no_filter",
+  "arm_spec": {
+    "source": "unfiltered",
+    "clip": "fixed",
+    "norm": "dataset"
+  }
+}

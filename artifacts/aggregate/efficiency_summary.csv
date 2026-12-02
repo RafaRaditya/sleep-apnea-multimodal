@@ -1,9 +1,9 @@
 model,duration,params_k,device,device_name,batch_size,windows,warmup,repeats,n_seeds,ms_per_window_mean,ms_per_window_sd,ms_within_seed_sd
-ecg_only,10s,75.9,cuda,Tesla T4,64,512,3,30,3,0.0102,0.0001,0.0003
-ecg_only,30s,82.3,cuda,Tesla T4,64,512,3,30,3,0.0392,0.0006,0.0004
-proposed,10s,217.6,cuda,Tesla T4,64,512,3,30,3,0.0307,0.0001,0.002
-proposed,30s,230.4,cuda,Tesla T4,64,512,3,30,3,0.1185,0.0018,0.0008
-resp_only,10s,74.9,cuda,Tesla T4,64,512,3,30,3,0.0103,0.0001,0.0004
-resp_only,30s,81.3,cuda,Tesla T4,64,512,3,30,3,0.0391,0.0003,0.0003
-simple_fusion,10s,150.7,cuda,Tesla T4,64,512,3,30,3,0.0204,0.0001,0.0005
-simple_fusion,30s,163.5,cuda,Tesla T4,64,512,3,30,3,0.0785,0.0011,0.0007
+ecg_only,10s,75.8,cuda,Tesla T4,64,512,3,30,3,0.0174,0.0003,0.0009
+ecg_only,30s,82.2,cuda,Tesla T4,64,512,3,30,3,0.0393,0.0006,0.0003
+proposed,10s,217.3,cuda,Tesla T4,64,512,3,30,3,0.0509,0.0013,0.0014
+proposed,30s,230.1,cuda,Tesla T4,64,512,3,30,3,0.117,0.0008,0.0005
+resp_only,10s,74.8,cuda,Tesla T4,64,512,3,30,3,0.017,0.0006,0.0015
+resp_only,30s,81.2,cuda,Tesla T4,64,512,3,30,3,0.0394,0.0004,0.0002
+simple_fusion,10s,150.4,cuda,Tesla T4,64,512,3,30,3,0.0328,0.001,0.0021
+simple_fusion,30s,163.2,cuda,Tesla T4,64,512,3,30,3,0.0781,0.0003,0.0006

@@ -1,0 +1,190 @@
+{
+  "model": "resp_only",
+  "params": 81218,
+  "duration_s": 30,
+  "seed": 2024,
+  "checkpoint_metric": "val_roc_auc",
+  "weights_sha256": "f44987e929c0e513463ba86bf096af4a385de6a6d341629ae3d977b5e9c6b2f9",
+  "train_windows": 42082,
+  "train_subjects": 28,
+  "val_windows": 6611,
+  "val_subjects": 8,
+  "best_epoch": 6,
+  "best_val_loss": 0.4104,
+  "best_val_roc_auc": 0.9142,
+  "epochs_run": 10,
+  "history": [
+    {
+      "epoch": 1,
+      "train_loss": 0.5535,
+      "val_loss": 0.4474,
+      "val_roc_auc": 0.8793,
+      "lr": 0.000299,
+      "train_s": 8.2,
+      "val_s": 0.6,
+      "weights_sha256": "96def5a2a288183c179ee65f50f92947482be01f19d6ae43f0f89cdab2512d65"
+    },
+    {
+      "epoch": 2,
+      "train_loss": 0.4631,
+      "val_loss": 0.4322,
+      "val_roc_auc": 0.9063,
+      "lr": 0.000289,
+      "train_s": 8.0,
+      "val_s": 0.5,
+      "weights_sha256": "00df9dad669bd6ac72c911805fc758fa8e7797dd80bc1723e20e6ed736341d0f"
+    },
+    {
+      "epoch": 3,
+      "train_loss": 0.4491,
+      "val_loss": 0.4348,
+      "val_roc_auc": 0.8982,
+      "lr": 0.000268,
+      "train_s": 7.9,
+      "val_s": 0.4,
+      "weights_sha256": "c47eae033a25df3777b0228c0938ee90856bd777d6dd85afe0b21b4dc5664187"
+    },
+    {
+      "epoch": 4,
+      "train_loss": 0.4441,
+      "val_loss": 0.4259,
+      "val_roc_auc": 0.9025,
+      "lr": 0.000239,
+      "train_s": 7.8,
+      "val_s": 0.5,
+      "weights_sha256": "44e2a40a88ca39e05caf1f5cd8d95fb0ed18f539a403caf09c517158844ea619"
+    },
+    {
+      "epoch": 5,
+      "train_loss": 0.438,
+      "val_loss": 0.3999,
+      "val_roc_auc": 0.9131,
+      "lr": 0.000203,
+      "train_s": 8.1,
+      "val_s": 0.4,
+      "weights_sha256": "b559922f861ad578dfc28e047c035a609e141b85d95a3159ec6c7336753266d5"
+    },
+    {
+      "epoch": 6,
+      "train_loss": 0.4311,
+      "val_loss": 0.4104,
+      "val_roc_auc": 0.9142,
+      "lr": 0.000162,
+      "train_s": 8.0,
+      "val_s": 0.5,
+      "weights_sha256": "f44987e929c0e513463ba86bf096af4a385de6a6d341629ae3d977b5e9c6b2f9"
+    },
+    {
+      "epoch": 7,
+      "train_loss": 0.4282,
+      "val_loss": 0.418,
+      "val_roc_auc": 0.9049,
+      "lr": 0.000121,
+      "train_s": 7.8,
+      "val_s": 0.4,
+      "weights_sha256": "770b0671e5fa6e8405d53d47f5341e025a4de7cae8c37e78b2a67d0f5945822e"
+    },
+    {
+      "epoch": 8,
+      "train_loss": 0.4254,
+      "val_loss": 0.3959,
+      "val_roc_auc": 0.9127,
+      "lr": 8.2e-05,
+      "train_s": 7.9,
+      "val_s": 0.4,
+      "weights_sha256": "385c0d6a5a22cd515262449b59066bc1cf2f08bd34d657345ba57d009739e4c7"
+    },
+    {
+      "epoch": 9,
+      "train_loss": 0.4202,
+      "val_loss": 0.4039,
+      "val_roc_auc": 0.9074,
+      "lr": 4.8e-05,
+      "train_s": 7.7,
+      "val_s": 0.5,
+      "weights_sha256": "c0496e75305b88aa9fc236d4d6a161f09a2882e13c8f4c03ceb72f68f8c34a86"
+    },
+    {
+      "epoch": 10,
+      "train_loss": 0.4173,
+      "val_loss": 0.408,
+      "val_roc_auc": 0.9063,
+      "lr": 2.2e-05,
+      "train_s": 7.9,
+      "val_s": 0.4,
+      "weights_sha256": "b864de0baf5c52b732c3179083687a0113246dc595da59e790357396fed9ecdf"
+    }
+  ],
+  "class_weights": [
+    0.6299,
+    2.4241
+  ],
+  "threshold": 0.66,
+  "threshold_val_f1": 0.7279,
+  "val_overall": {
+    "accuracy": 0.8778,
+    "sensitivity": 0.7131,
+    "specificity": 0.9268,
+    "precision": 0.7435,
+    "f1": 0.7279,
+    "roc_auc": 0.9142,
+    "tp": 1081,
+    "tn": 4722,
+    "fp": 373,
+    "fn": 435,
+    "n": 6611,
+    "positives": 1516
+  },
+  "val_by_dataset": {
+    "Apnea-ECG": {
+      "accuracy": 0.931,
+      "sensitivity": 0.9043,
+      "specificity": 0.9513,
+      "precision": 0.9341,
+      "f1": 0.919,
+      "roc_auc": 0.9742,
+      "tp": 794,
+      "tn": 1094,
+      "fp": 56,
+      "fn": 84,
+      "n": 2028,
+      "positives": 878
+    },
+    "MIT-BIH_PSG": {
+      "accuracy": 0.6882,
+      "sensitivity": 0.5911,
+      "specificity": 0.7483,
+      "precision": 0.5924,
+      "f1": 0.5918,
+      "roc_auc": 0.7374,
+      "tp": 266,
+      "tn": 544,
+      "fp": 183,
+      "fn": 184,
+      "n": 1177,
+      "positives": 450
+    },
+    "UCDDB": {
+      "accuracy": 0.9116,
+      "sensitivity": 0.1117,
+      "specificity": 0.9584,
+      "precision": 0.1355,
+      "f1": 0.1224,
+      "roc_auc": 0.775,
+      "tp": 21,
+      "tn": 3084,
+      "fp": 134,
+      "fn": 167,
+      "n": 3406,
+      "positives": 188
+    }
+  },
+  "inference_ms_per_window": 0.067,
+  "checkpoint": "artifacts/ablation/seed42-1337-2024_30s/runs/no_norm_resp_only_seed2024/checkpoints/resp_only.pt",
+  "arm": "no_norm",
+  "arm_spec": {
+    "source": "main",
+    "clip": null,
+    "norm": null
+  }
+}

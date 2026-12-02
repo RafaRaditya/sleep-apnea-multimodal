@@ -20,6 +20,7 @@
     "c03r"
   ],
   "records_processed": 70,
+  "unique_subjects": 32,
   "total_hours": 573.7,
   "labelled_minutes": 34313,
   "positive_minutes": 13064,
@@ -44,6 +45,7 @@
     "notch": "50/60 Hz if prominence > 10",
     "target_fs_hz": 100.0
   },
-  "label_rule": "per-minute A/N annotation; A -> positive. Windows inherit the label of the minute they fall in, which is a weak label like the PSG epoch rule.",
+  "subject_mapping": "32 unique patients derived from (sex, age, height, weight) in additional-information.txt",
+  "label_rule": "per-minute A/N annotation; A -> positive. Windows must lie strictly inside one annotated minute.",
   "normalization": "not applied here; training-only statistics at window materialisation"
 }

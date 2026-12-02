@@ -1,0 +1,3 @@
+subject_id,dataset,windows,positive_rate,accuracy,sensitivity,specificity,precision,f1,roc_auc,tp,tn,fp,fn,n,positives
+apn_p07,Apnea-ECG,972,0.0391,0.964,0.2105,0.9946,0.6154,0.3137,0.8084,8,929,5,30,972,38
+apn_p12,Apnea-ECG,1056,0.7955,0.9091,0.994,0.5787,0.9017,0.9456,0.9381,835,125,91,5,1056,840

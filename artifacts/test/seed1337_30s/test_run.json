@@ -1,16 +1,16 @@
 {
   "stage": 6,
-  "run_at": "2026-11-25 16:04:15",
+  "run_at": "2026-12-01 16:26:54",
   "seed": 1337,
   "duration_s": 30,
-  "source_frozen": "artifacts\\train\\seed1337_30s\\frozen.json",
-  "frozen_at": "2026-11-25 16:03:10",
+  "source_frozen": "artifacts/train/seed1337_30s/frozen.json",
+  "frozen_at": "2026-12-01 16:26:45",
   "rule": "checkpoint and validation threshold applied unchanged; test read once",
   "models": [
     "resp_only",
     "ecg_only",
-    "proposed",
-    "simple_fusion"
+    "simple_fusion",
+    "proposed"
   ],
   "metrics": [
     "accuracy",
@@ -21,6 +21,6 @@
     "roc_auc"
   ],
   "windows_file": "artifacts/windows/windows_30s.csv",
-  "test_windows": 4678,
-  "test_subjects": 6
+  "test_windows": 6672,
+  "test_subjects": 8
 }

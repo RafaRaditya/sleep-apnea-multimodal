@@ -1,0 +1,50 @@
+{
+  "seed": 42,
+  "duration_s": 30,
+  "train_windows_sampled": 1536,
+  "val_windows_sampled": 1023,
+  "epochs_per_trial": 4,
+  "test_split_read": false,
+  "phase1_mean_single_branch_auc": {
+    "p0.2_lr1e-3_d0.1": {
+      "auc_sel_val_auc": 0.6775,
+      "loss_sel_val_auc": 0.6775
+    },
+    "p0.2_lr3e-4_d0.1": {
+      "auc_sel_val_auc": 0.7006,
+      "loss_sel_val_auc": 0.7003
+    },
+    "p0.4_lr3e-4_d0.1": {
+      "auc_sel_val_auc": 0.6539,
+      "loss_sel_val_auc": 0.644
+    },
+    "p0.4_lr3e-4_d0.15": {
+      "auc_sel_val_auc": 0.6489,
+      "loss_sel_val_auc": 0.6488
+    },
+    "p1.0_lr3e-4_d0.1": {
+      "auc_sel_val_auc": 0.6404,
+      "loss_sel_val_auc": 0.6377
+    }
+  },
+  "phase2_mean_fusion_metrics": {
+    "0.0": {
+      "auc_sel_val_auc": 0.8412,
+      "auc_sel_val_f1": 0.5891
+    },
+    "0.15": {
+      "auc_sel_val_auc": 0.8449,
+      "auc_sel_val_f1": 0.5948
+    }
+  },
+  "mean_val_auc_gain_auc_vs_loss_selection": 0.0018,
+  "selected": {
+    "norm_first": false,
+    "patch_seconds": 0.2,
+    "dropout": 0.1,
+    "attn_dropout": 0.1,
+    "modality_dropout": 0.15,
+    "lr": 0.0003,
+    "checkpoint_metric": "val_roc_auc"
+  }
+}

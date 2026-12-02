@@ -5,54 +5,55 @@
   "models": [
     "resp_only",
     "ecg_only",
-    "proposed",
-    "simple_fusion"
+    "simple_fusion",
+    "proposed"
   ],
   "max_epochs": 12,
-  "patience": 3,
+  "patience": 4,
   "train_cap": null,
   "device": "cuda",
-  "workers": 2,
+  "workers": 4,
   "model_config": {
-    "version": "2026-11-20",
-    "status": "provisional",
-    "provenance": "Numeric values are not stated in paper RM (1).pdf. Sections 3.4.1 and 3.4.5-3.4.9 leave patch size, model width, depth, heads, dropout, batch size and learning rate TBD, tuned on validation. Values here are pilot defaults chosen for the available hardware (CPU only) and must be re-tuned on validation before any test-set prediction.",
+    "version": "2026-11-30",
+    "status": "validation_tuned",
+    "provenance": "Architecture follows paper RM (1).pdf Sections 3.4.5-3.4.7 (Post-LN Transformer encoder and bidirectional cross-attention without redundant trailing LayerNorm, plus Section 3.4.6 modality dropout). Hyperparameters were selected strictly on seed 42 train/val splits via scripts/14b_tune_hparams.py (artifacts/tuning/tuning_summary.json) with zero test-set access.",
     "architecture": {
       "patch_seconds": 0.2,
-      "note_patch_seconds": "Both branches use the same patch duration, so ECG (100 Hz) and respiration (25 Hz) produce the same token count and the same time span per token. Section 3.4.2 allows different per-modality rates as long as the time span is aligned.",
+      "note_patch_seconds": "0.2 s (20 ECG samples at 100 Hz, 5 airflow samples at 25 Hz) preserves 80-120 ms QRS morphology while aligning token time spans across both modalities (Section 3.4.2).",
       "d_model": 64,
       "n_layers": 2,
       "n_heads": 4,
       "ffn_dim": 128,
       "dropout": 0.1,
       "attn_dropout": 0.1,
+      "modality_dropout": 0.15,
       "pooling": "mean",
       "head_hidden": 64,
       "head_activation": "gelu",
       "n_classes": 2,
-      "norm_first": true,
+      "norm_first": false,
       "positional_embedding": "learnable"
     },
     "training": {
       "loss": "class-weighted cross-entropy",
       "optimizer": "AdamW",
       "weight_decay": 0.01,
-      "lr": 0.001,
+      "lr": 0.0003,
       "warmup_fraction": 0.05,
       "schedule": "cosine decay after linear warmup",
-      "early_stopping": "validation loss",
-      "patience": 3,
+      "checkpoint_metric": "val_roc_auc",
+      "early_stopping": "validation ROC-AUC",
+      "patience": 4,
       "max_epochs": 12,
       "grad_clip_norm": 1.0,
       "batch_size": 64,
       "num_workers": 0,
       "seed": 2024,
-      "duration_s": 30,
-      "ceiling": "pilot only: one seed, reduced training subset, no test-set access"
+      "duration_s": 30
     }
   },
   "windows_file": "artifacts/windows/windows_30s.csv",
   "norm_file": "artifacts/normalization/norm_stats.json",
   "test_split_read": false,
-  "started": "2026-11-25 10:29:22"
+  "started": "2026-12-01 16:26:57"
 }

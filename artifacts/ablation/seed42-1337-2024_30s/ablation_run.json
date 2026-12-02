@@ -1,6 +1,6 @@
 {
   "stage": "7d",
-  "run_at": "2026-11-28 03:35:59",
+  "run_at": "2026-11-30 19:08:46",
   "seeds": [
     42,
     1337,
@@ -8,6 +8,8 @@
   ],
   "models": [
     "proposed",
+    "simple_fusion",
+    "ecg_only",
     "resp_only"
   ],
   "arms": [
@@ -15,11 +17,12 @@
     "no_clip",
     "clip_per_record",
     "norm_per_record",
+    "no_norm",
     "no_filter"
   ],
   "duration_s": 30,
   "device": "cuda",
-  "workers": 2,
+  "workers": 4,
   "val_only": false,
   "arm_definitions": {
     "baseline": {
@@ -41,6 +44,11 @@
       "source": "main",
       "clip": "fixed",
       "norm": "per_record"
+    },
+    "no_norm": {
+      "source": "main",
+      "clip": null,
+      "norm": null
     },
     "no_filter": {
       "source": "unfiltered",

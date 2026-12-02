@@ -1,0 +1,272 @@
+{
+  "42": {
+    "10s": {
+      "UCDDB": {
+        "ecg": {
+          "mean": 0.547786,
+          "std": 0.362036,
+          "n_values": 79898000,
+          "dataset": "UCDDB"
+        },
+        "resp": {
+          "mean": -0.031544,
+          "std": 5.151898,
+          "n_values": 19974500,
+          "dataset": "UCDDB"
+        }
+      },
+      "MIT-BIH_PSG": {
+        "ecg": {
+          "mean": -0.006581,
+          "std": 0.216963,
+          "n_values": 27423000,
+          "dataset": "MIT-BIH_PSG"
+        },
+        "resp": {
+          "mean": -0.090215,
+          "std": 0.430559,
+          "n_values": 6855750,
+          "dataset": "MIT-BIH_PSG"
+        }
+      },
+      "Apnea-ECG": {
+        "ecg": {
+          "mean": 0.00069,
+          "std": 0.302782,
+          "n_values": 21716000,
+          "dataset": "Apnea-ECG"
+        },
+        "resp": {
+          "mean": -0.004637,
+          "std": 0.233792,
+          "n_values": 5429000,
+          "dataset": "Apnea-ECG"
+        }
+      }
+    },
+    "30s": {
+      "UCDDB": {
+        "ecg": {
+          "mean": 0.547786,
+          "std": 0.362037,
+          "n_values": 79866000,
+          "dataset": "UCDDB"
+        },
+        "resp": {
+          "mean": -0.030988,
+          "std": 5.149027,
+          "n_values": 19966500,
+          "dataset": "UCDDB"
+        }
+      },
+      "MIT-BIH_PSG": {
+        "ecg": {
+          "mean": -0.006608,
+          "std": 0.216981,
+          "n_values": 27393000,
+          "dataset": "MIT-BIH_PSG"
+        },
+        "resp": {
+          "mean": -0.09018,
+          "std": 0.430687,
+          "n_values": 6848250,
+          "dataset": "MIT-BIH_PSG"
+        }
+      },
+      "Apnea-ECG": {
+        "ecg": {
+          "mean": 0.000695,
+          "std": 0.302808,
+          "n_values": 17766000,
+          "dataset": "Apnea-ECG"
+        },
+        "resp": {
+          "mean": -0.004757,
+          "std": 0.233307,
+          "n_values": 4441500,
+          "dataset": "Apnea-ECG"
+        }
+      }
+    }
+  },
+  "1337": {
+    "10s": {
+      "UCDDB": {
+        "ecg": {
+          "mean": 0.543842,
+          "std": 0.384539,
+          "n_values": 80144000,
+          "dataset": "UCDDB"
+        },
+        "resp": {
+          "mean": -0.007967,
+          "std": 5.232582,
+          "n_values": 20036000,
+          "dataset": "UCDDB"
+        }
+      },
+      "MIT-BIH_PSG": {
+        "ecg": {
+          "mean": -0.149689,
+          "std": 0.368512,
+          "n_values": 28340000,
+          "dataset": "MIT-BIH_PSG"
+        },
+        "resp": {
+          "mean": -0.123167,
+          "std": 0.462013,
+          "n_values": 7085000,
+          "dataset": "MIT-BIH_PSG"
+        }
+      },
+      "Apnea-ECG": {
+        "ecg": {
+          "mean": 0.001087,
+          "std": 0.34356,
+          "n_values": 21780000,
+          "dataset": "Apnea-ECG"
+        },
+        "resp": {
+          "mean": 0.00327,
+          "std": 0.235123,
+          "n_values": 5445000,
+          "dataset": "Apnea-ECG"
+        }
+      }
+    },
+    "30s": {
+      "UCDDB": {
+        "ecg": {
+          "mean": 0.543839,
+          "std": 0.384533,
+          "n_values": 80112000,
+          "dataset": "UCDDB"
+        },
+        "resp": {
+          "mean": -0.007316,
+          "std": 5.229831,
+          "n_values": 20028000,
+          "dataset": "UCDDB"
+        }
+      },
+      "MIT-BIH_PSG": {
+        "ecg": {
+          "mean": -0.149737,
+          "std": 0.368536,
+          "n_values": 28308000,
+          "dataset": "MIT-BIH_PSG"
+        },
+        "resp": {
+          "mean": -0.123122,
+          "std": 0.462104,
+          "n_values": 7077000,
+          "dataset": "MIT-BIH_PSG"
+        }
+      },
+      "Apnea-ECG": {
+        "ecg": {
+          "mean": 0.001121,
+          "std": 0.343838,
+          "n_values": 17820000,
+          "dataset": "Apnea-ECG"
+        },
+        "resp": {
+          "mean": 0.00331,
+          "std": 0.235137,
+          "n_values": 4455000,
+          "dataset": "Apnea-ECG"
+        }
+      }
+    }
+  },
+  "2024": {
+    "10s": {
+      "UCDDB": {
+        "ecg": {
+          "mean": 0.545701,
+          "std": 0.373408,
+          "n_values": 79868000,
+          "dataset": "UCDDB"
+        },
+        "resp": {
+          "mean": -0.02457,
+          "std": 5.25993,
+          "n_values": 19967000,
+          "dataset": "UCDDB"
+        }
+      },
+      "MIT-BIH_PSG": {
+        "ecg": {
+          "mean": 0.001173,
+          "std": 0.191862,
+          "n_values": 28514000,
+          "dataset": "MIT-BIH_PSG"
+        },
+        "resp": {
+          "mean": -0.104921,
+          "std": 0.393194,
+          "n_values": 7128500,
+          "dataset": "MIT-BIH_PSG"
+        }
+      },
+      "Apnea-ECG": {
+        "ecg": {
+          "mean": 0.00062,
+          "std": 0.35914,
+          "n_values": 21912000,
+          "dataset": "Apnea-ECG"
+        },
+        "resp": {
+          "mean": 0.004012,
+          "std": 0.206077,
+          "n_values": 5478000,
+          "dataset": "Apnea-ECG"
+        }
+      }
+    },
+    "30s": {
+      "UCDDB": {
+        "ecg": {
+          "mean": 0.545699,
+          "std": 0.373415,
+          "n_values": 79836000,
+          "dataset": "UCDDB"
+        },
+        "resp": {
+          "mean": -0.023983,
+          "std": 5.256879,
+          "n_values": 19959000,
+          "dataset": "UCDDB"
+        }
+      },
+      "MIT-BIH_PSG": {
+        "ecg": {
+          "mean": 0.001158,
+          "std": 0.191869,
+          "n_values": 28482000,
+          "dataset": "MIT-BIH_PSG"
+        },
+        "resp": {
+          "mean": -0.104912,
+          "std": 0.39332,
+          "n_values": 7120500,
+          "dataset": "MIT-BIH_PSG"
+        }
+      },
+      "Apnea-ECG": {
+        "ecg": {
+          "mean": 0.000645,
+          "std": 0.359428,
+          "n_values": 17928000,
+          "dataset": "Apnea-ECG"
+        },
+        "resp": {
+          "mean": 0.004264,
+          "std": 0.205961,
+          "n_values": 4482000,
+          "dataset": "Apnea-ECG"
+        }
+      }
+    }
+  }
+}

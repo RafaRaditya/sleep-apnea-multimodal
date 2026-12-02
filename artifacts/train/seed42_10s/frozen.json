@@ -1,34 +1,34 @@
 {
   "stage": 5,
-  "frozen_at": "2026-11-20 22:40:46",
+  "frozen_at": "2026-12-01 15:38:20",
   "seed": 42,
   "duration_s": 10,
   "rule": "checkpoint, decision threshold, and hyperparameters are fixed before any test prediction",
   "test_split_read": false,
   "models": {
-    "proposed": {
-      "checkpoint": "artifacts\\train\\seed42_10s\\checkpoints\\proposed.pt",
-      "threshold": 0.21,
+    "resp_only": {
+      "checkpoint": "artifacts/train/seed42_10s/checkpoints/resp_only.pt",
+      "threshold": 0.605,
       "best_epoch": 3,
-      "best_val_loss": 0.5095
-    },
-    "simple_fusion": {
-      "checkpoint": "artifacts\\train\\seed42_10s\\checkpoints\\simple_fusion.pt",
-      "threshold": 0.37,
-      "best_epoch": 4,
-      "best_val_loss": 0.563
+      "best_val_loss": 0.4425
     },
     "ecg_only": {
-      "checkpoint": "artifacts\\train\\seed42_10s\\checkpoints\\ecg_only.pt",
-      "threshold": 0.095,
-      "best_epoch": 3,
-      "best_val_loss": 0.5821
+      "checkpoint": "artifacts/train/seed42_10s/checkpoints/ecg_only.pt",
+      "threshold": 0.025,
+      "best_epoch": 5,
+      "best_val_loss": 0.8358
     },
-    "resp_only": {
-      "checkpoint": "artifacts\\train\\seed42_10s\\checkpoints\\resp_only.pt",
-      "threshold": 0.14,
+    "simple_fusion": {
+      "checkpoint": "artifacts/train/seed42_10s/checkpoints/simple_fusion.pt",
+      "threshold": 0.33,
+      "best_epoch": 7,
+      "best_val_loss": 0.5132
+    },
+    "proposed": {
+      "checkpoint": "artifacts/train/seed42_10s/checkpoints/proposed.pt",
+      "threshold": 0.435,
       "best_epoch": 1,
-      "best_val_loss": 0.5644
+      "best_val_loss": 0.5771
     }
   }
 }

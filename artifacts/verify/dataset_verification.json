@@ -227,7 +227,26 @@
     "channels": {
       "records_listed": 86,
       "base_records": 70,
-      "derived_records": 16,
+      "companion_respiratory_records": [
+        "a01r",
+        "a02r",
+        "a03r",
+        "a04r",
+        "b01r",
+        "c01r",
+        "c02r",
+        "c03r"
+      ],
+      "combined_header_aliases": [
+        "a01er",
+        "a02er",
+        "a03er",
+        "a04er",
+        "b01er",
+        "c01er",
+        "c02er",
+        "c03er"
+      ],
       "channel_layouts": 1,
       "layouts": [
         {
@@ -236,6 +255,18 @@
           ],
           "fs": 100,
           "count": 70
+        }
+      ],
+      "companion_resp_layouts": [
+        {
+          "channels": [
+            "Resp C",
+            "Resp A",
+            "Resp N",
+            "SpO2"
+          ],
+          "fs": 100,
+          "count": 8
         }
       ],
       "n_signal_channel_counts": [

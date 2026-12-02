@@ -1,0 +1,120 @@
+{
+  "model": "simple_fusion",
+  "params": 163202,
+  "duration_s": 30,
+  "seed": 42,
+  "checkpoint_metric": "val_roc_auc",
+  "weights_sha256": "28dfb19769d9f8bb569a9c1cf7d511e429f3cc82155340a53ef1ea2402aac8a1",
+  "train_windows": 35753,
+  "train_subjects": 24,
+  "val_windows": 4716,
+  "val_subjects": 6,
+  "best_epoch": 1,
+  "best_val_loss": 0.4877,
+  "best_val_roc_auc": 0.8037,
+  "epochs_run": 5,
+  "history": [
+    {
+      "epoch": 1,
+      "train_loss": 0.5578,
+      "val_loss": 0.4877,
+      "val_roc_auc": 0.8037,
+      "lr": 0.000299,
+      "train_s": 11.9,
+      "val_s": 0.6,
+      "weights_sha256": "28dfb19769d9f8bb569a9c1cf7d511e429f3cc82155340a53ef1ea2402aac8a1"
+    },
+    {
+      "epoch": 2,
+      "train_loss": 0.4688,
+      "val_loss": 0.4985,
+      "val_roc_auc": 0.7834,
+      "lr": 0.000289,
+      "train_s": 11.6,
+      "val_s": 0.4,
+      "weights_sha256": "eee6e4790a63ac9cafdc8cbab12e376dd040fa7d093a6011cf787cd145b80739"
+    },
+    {
+      "epoch": 3,
+      "train_loss": 0.4417,
+      "val_loss": 0.4889,
+      "val_roc_auc": 0.8034,
+      "lr": 0.000268,
+      "train_s": 11.8,
+      "val_s": 0.5,
+      "weights_sha256": "b25f9a84c73107d290d85d5b2669c09f36337bd5648bc749067b7504c5a1fef5"
+    },
+    {
+      "epoch": 4,
+      "train_loss": 0.4233,
+      "val_loss": 0.6399,
+      "val_roc_auc": 0.7816,
+      "lr": 0.000239,
+      "train_s": 12.0,
+      "val_s": 0.4,
+      "weights_sha256": "069a8f14b38527fb0e8f76a0f8d31d91c36f1a77a1ec8f11a25ab840d4cb9952"
+    },
+    {
+      "epoch": 5,
+      "train_loss": 0.4137,
+      "val_loss": 0.5738,
+      "val_roc_auc": 0.7302,
+      "lr": 0.000203,
+      "train_s": 11.3,
+      "val_s": 0.4,
+      "weights_sha256": "5ff2eec232b2ad01f38f062a9d0a0f0a3df8b20f9dc9736c1969a5c962c71424"
+    }
+  ],
+  "class_weights": [
+    0.6308,
+    2.4109
+  ],
+  "threshold": 0.255,
+  "threshold_val_f1": 0.461,
+  "val_overall": {
+    "accuracy": 0.7084,
+    "sensitivity": 0.7768,
+    "specificity": 0.6954,
+    "precision": 0.3278,
+    "f1": 0.461,
+    "roc_auc": 0.8037,
+    "tp": 588,
+    "tn": 2753,
+    "fp": 1206,
+    "fn": 169,
+    "n": 4716,
+    "positives": 757
+  },
+  "val_by_dataset": {
+    "MIT-BIH_PSG": {
+      "accuracy": 0.5874,
+      "sensitivity": 0.8121,
+      "specificity": 0.4157,
+      "precision": 0.515,
+      "f1": 0.6303,
+      "roc_auc": 0.6693,
+      "tp": 497,
+      "tn": 333,
+      "fp": 468,
+      "fn": 115,
+      "n": 1413,
+      "positives": 612
+    },
+    "UCDDB": {
+      "accuracy": 0.7602,
+      "sensitivity": 0.6276,
+      "specificity": 0.7663,
+      "precision": 0.1098,
+      "f1": 0.1869,
+      "roc_auc": 0.7904,
+      "tp": 91,
+      "tn": 2420,
+      "fp": 738,
+      "fn": 54,
+      "n": 3303,
+      "positives": 145
+    }
+  },
+  "inference_ms_per_window": 0.089,
+  "checkpoint": "artifacts/exp4/seed42-1337-2024_30s/runs/lodo_APN_simple_fusion_seed42/checkpoints/simple_fusion.pt"
+}

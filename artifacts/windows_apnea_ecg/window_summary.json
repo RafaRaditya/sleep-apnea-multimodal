@@ -9,145 +9,168 @@
     10,
     30
   ],
+  "unique_subjects": 32,
+  "total_records": 70,
   "split": {
     "seed42_10s": {
       "test": {
-        "windows": 28788,
-        "subjects": 10,
-        "positive_rate": 0.2897
+        "windows": 23039,
+        "subjects": 5,
+        "records": 8,
+        "positive_rate": 0.3034
       },
       "train": {
-        "windows": 294314,
-        "subjects": 50,
-        "positive_rate": 0.4108
+        "windows": 275302,
+        "subjects": 22,
+        "records": 51,
+        "positive_rate": 0.4098
       },
       "val": {
-        "windows": 29764,
-        "subjects": 10,
-        "positive_rate": 0.3213
+        "windows": 32522,
+        "subjects": 5,
+        "records": 11,
+        "positive_rate": 0.3024
       }
     },
     "seed1337_10s": {
       "test": {
-        "windows": 28527,
-        "subjects": 10,
-        "positive_rate": 0.3533
+        "windows": 34991,
+        "subjects": 5,
+        "records": 12,
+        "positive_rate": 0.2713
       },
       "train": {
-        "windows": 296148,
-        "subjects": 50,
-        "positive_rate": 0.387
+        "windows": 258175,
+        "subjects": 22,
+        "records": 48,
+        "positive_rate": 0.411
       },
       "val": {
-        "windows": 29109,
-        "subjects": 10,
-        "positive_rate": 0.3768
+        "windows": 29912,
+        "subjects": 5,
+        "records": 10,
+        "positive_rate": 0.3673
       }
     },
     "seed2024_10s": {
       "test": {
-        "windows": 29518,
-        "subjects": 10,
-        "positive_rate": 0.3915
+        "windows": 23543,
+        "subjects": 5,
+        "records": 8,
+        "positive_rate": 0.37
       },
       "train": {
-        "windows": 293707,
-        "subjects": 50,
-        "positive_rate": 0.3817
+        "windows": 269118,
+        "subjects": 22,
+        "records": 50,
+        "positive_rate": 0.3988
       },
       "val": {
-        "windows": 29337,
-        "subjects": 10,
-        "positive_rate": 0.366
+        "windows": 35391,
+        "subjects": 5,
+        "records": 12,
+        "positive_rate": 0.314
       }
     },
     "seed42_30s": {
       "test": {
-        "windows": 9593,
-        "subjects": 10,
-        "positive_rate": 0.2898
+        "windows": 7679,
+        "subjects": 5,
+        "records": 8,
+        "positive_rate": 0.3034
       },
       "train": {
-        "windows": 98060,
-        "subjects": 50,
-        "positive_rate": 0.4108
+        "windows": 75067,
+        "subjects": 22,
+        "records": 51,
+        "positive_rate": 0.4098
       },
       "val": {
-        "windows": 9920,
-        "subjects": 10,
-        "positive_rate": 0.3214
+        "windows": 10837,
+        "subjects": 5,
+        "records": 11,
+        "positive_rate": 0.3025
       }
     },
     "seed1337_30s": {
       "test": {
-        "windows": 9508,
-        "subjects": 10,
-        "positive_rate": 0.3534
+        "windows": 11661,
+        "subjects": 5,
+        "records": 12,
+        "positive_rate": 0.2713
       },
       "train": {
-        "windows": 98670,
-        "subjects": 50,
-        "positive_rate": 0.3871
+        "windows": 70396,
+        "subjects": 22,
+        "records": 48,
+        "positive_rate": 0.4111
       },
       "val": {
-        "windows": 9702,
-        "subjects": 10,
-        "positive_rate": 0.3768
+        "windows": 9969,
+        "subjects": 5,
+        "records": 10,
+        "positive_rate": 0.3673
       }
     },
     "seed2024_30s": {
       "test": {
-        "windows": 9838,
-        "subjects": 10,
-        "positive_rate": 0.3915
+        "windows": 7847,
+        "subjects": 5,
+        "records": 8,
+        "positive_rate": 0.3701
       },
       "train": {
-        "windows": 97859,
-        "subjects": 50,
-        "positive_rate": 0.3818
+        "windows": 73380,
+        "subjects": 22,
+        "records": 50,
+        "positive_rate": 0.3988
       },
       "val": {
-        "windows": 9776,
-        "subjects": 10,
-        "positive_rate": 0.366
+        "windows": 11793,
+        "subjects": 5,
+        "records": 12,
+        "positive_rate": 0.3141
       }
     }
   },
   "windows": {
     "10s": {
-      "rows": 1059212,
-      "positive_rate": 0.386,
-      "subjects": 70
+      "rows": 981993,
+      "positive_rate": 0.3904,
+      "subjects": 32,
+      "records": 70
     },
     "30s": {
-      "rows": 352926,
-      "positive_rate": 0.3861,
-      "subjects": 70
+      "rows": 278629,
+      "positive_rate": 0.3876,
+      "subjects": 32,
+      "records": 70
     }
   },
   "notes": {
-    "label_source": "per-minute A/N annotation; the window inherits the label of the minute it starts in",
-    "severity": "positive-minute fraction; Apnea-ECG ships no AHI",
-    "separation": "kept out of artifacts/windows/ so it cannot enter a multimodal or combined run"
+    "label_source": "per-minute A/N annotation; window must lie strictly inside one annotated minute and inherits its label",
+    "severity": "mean patient AHI from additional-information.txt",
+    "subject_grouping": "32 unique patients grouped by (sex, age, height, weight)",
+    "separation": "kept out of artifacts/windows/ so the 62 ECG-only records cannot enter a multimodal run"
   },
   "clinical_groups_seed42": {
     "test": {
-      "a": 3,
-      "b": 1,
+      "a": 1,
+      "b": 0,
       "c": 1,
-      "x": 5
+      "x": 6
     },
     "train": {
-      "a": 16,
-      "b": 1,
-      "c": 7,
-      "x": 26
+      "a": 17,
+      "b": 4,
+      "c": 6,
+      "x": 24
     },
     "val": {
-      "a": 1,
-      "b": 3,
-      "c": 2,
-      "x": 4
+      "a": 2,
+      "b": 1,
+      "c": 3,
+      "x": 5
     }
   }
 }

@@ -1,5 +1,5 @@
-model,auc_MIT-BIH_PSG,auc_MIT-BIH_PSG_sd,auc_UCDDB,auc_UCDDB_sd
-ecg_only,0.4193,0.1948,0.5812,0.131
-proposed,0.5635,0.2055,0.8014,0.0142
-resp_only,0.6246,0.1877,0.7592,0.1086
-simple_fusion,0.5682,0.1291,0.8224,0.0325
+model,auc_Apnea-ECG,auc_Apnea-ECG_sd,auc_MIT-BIH_PSG,auc_MIT-BIH_PSG_sd,auc_UCDDB,auc_UCDDB_sd
+ecg_only,0.5556,0.1926,0.4634,0.0617,0.6944,0.1356
+proposed,0.9741,0.0089,0.6321,0.0841,0.7683,0.0419
+resp_only,0.9826,0.0048,0.708,0.0295,0.8096,0.062
+simple_fusion,0.969,0.0159,0.6229,0.0811,0.8046,0.0397
