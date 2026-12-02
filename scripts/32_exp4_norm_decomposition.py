@@ -6,6 +6,7 @@ This separates the two things bundled into lodo_minus_single:
 
 No training. CPU-only, a few minutes.
 """
+import argparse
 import json
 import sys
 from importlib import import_module
@@ -16,7 +17,7 @@ import pandas as pd
 import torch
 from torch.utils.data import DataLoader
 
-SCRIPTS = Path(r"C:\Users\MyBook PRO K7\Desktop\KULIAH\Research_v2\scripts")
+SCRIPTS = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPTS))
 from models import build  # noqa: E402
 
@@ -24,11 +25,10 @@ train_mod = import_module("15_train")
 dataset_mod = import_module("08_dataset")
 abl = import_module("23_ablation")
 
-ROOT = Path(r"C:\Users\MyBook PRO K7\Desktop\KULIAH\Research_v2")
-OUT = ROOT / "artifacts" / "exp4" / "seed42-1337-2024_30s"
+ROOT = SCRIPTS.parent
 WIN = ROOT / "artifacts" / "windows"
-DUR = 30
-DATASETS = ("UCDDB", "MIT-BIH_PSG")
+DATASETS = ("UCDDB", "MIT-BIH_PSG", "Apnea-ECG")
+SHORT_TAG = {"UCDDB": "UCDDB", "MIT-BIH_PSG": "PSG", "Apnea-ECG": "APN"}
 
 
 class PerRecordDataset(dataset_mod.WindowDataset):
@@ -55,48 +55,61 @@ class PerRecordDataset(dataset_mod.WindowDataset):
         return out
 
 
-def loader(rows, norm, stats=None):
-    ds = (PerRecordDataset(rows, norm, DUR, stats, cache_size=64) if stats
-          else dataset_mod.WindowDataset(rows, norm, DUR, cache_size=64))
+def loader(rows, norm, dur: int, stats=None):
+    ds = (PerRecordDataset(rows, norm, dur, stats, cache_size=64) if stats
+          else dataset_mod.WindowDataset(rows, norm, dur, cache_size=64))
     return DataLoader(ds, batch_size=train_mod.TRAIN_CFG["batch_size"], shuffle=False,
                       num_workers=0, drop_last=False)
 
 
-device = torch.device("cpu")
-manifest = pd.read_csv(WIN / f"windows_{DUR}s.csv", low_memory=False)
-rows = []
-for seed in (42, 1337, 2024):
-    norm = dataset_mod.load_norm(seed, DUR)
-    for target in DATASETS:
-        other = next(d for d in DATASETS if d != target)
-        base = manifest[manifest.seed == seed]
-        test = base[base.split.eq("test") & base.dataset.eq(target)].reset_index(drop=True)
-        recs = sorted(set(zip(test.record_id, test.dataset)))
-        percall = abl.record_stats(recs, DUR, source="main")
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--duration", type=int, default=30)
+    ap.add_argument("--dir", default=None)
+    ap.add_argument("--device", default="auto")
+    args = ap.parse_args()
 
-        for model in ("proposed", "ecg_only", "resp_only", "simple_fusion"):
-            tag_frozen = f"single_{target}_{model}_seed{seed}".replace("MIT-BIH_PSG", "PSG")
-            tag_lodo = f"lodo_{target}_{model}_seed{seed}".replace("MIT-BIH_PSG", "PSG")
-            for label, tag in (("single", tag_frozen), ("lodo", tag_lodo)):
-                d = OUT / "runs" / tag
-                if not d.is_dir():
-                    continue
-                ck = torch.load(train_mod.resolve_recorded(
-                    str(next(d.glob("checkpoints/*.pt")))), map_location=device,
-                    weights_only=False)
-                net = build(model, DUR).to(device)
-                net.load_state_dict(ck["state_dict"])
-                thr = float(ck.get("threshold", 0.5))
-                for nname, stats in (("frozen", None), ("per_record", percall)):
-                    score, y, _ = train_mod.score_batches(
-                        net, loader(test, norm, stats=stats), device)
-                    auc = train_mod.metrics_from_scores(y, score, thr)["roc_auc"]
-                    rows.append(dict(target=target, model=model, seed=seed, trained_on=label,
-                                     normalisation=nname, auc=round(float(auc), 4)))
-            print(f"done {target} {model} seed{seed}", flush=True)
+    out = (Path(args.dir) if args.dir
+           else ROOT / "artifacts" / "exp4" / f"seed42-1337-2024_{args.duration}s")
+    device = train_mod.pick_device(args.device)
+    manifest = pd.read_csv(WIN / f"windows_{args.duration}s.csv", low_memory=False)
+    rows = []
+    for seed in (42, 1337, 2024):
+        norm = dataset_mod.load_norm(seed, args.duration)
+        for target in DATASETS:
+            base = manifest[manifest.seed == seed]
+            test = base[base.split.eq("test") & base.dataset.eq(target)].reset_index(drop=True)
+            recs = sorted(set(zip(test.record_id, test.dataset)))
+            percall = abl.record_stats(recs, args.duration, source="main")
 
-df = pd.DataFrame(rows)
-df.to_csv(OUT / "exp4_norm_decomposition.csv", index=False)
-print()
-print(df.pivot_table(index=["target", "model", "seed"], columns=["trained_on", "normalisation"],
-                     values="auc").to_string())
+            for model in ("proposed", "ecg_only", "resp_only", "simple_fusion"):
+                tag_single = f"single_{SHORT_TAG[target]}_{model}_seed{seed}"
+                tag_lodo = f"lodo_{SHORT_TAG[target]}_{model}_seed{seed}"
+                for label, tag in (("single", tag_single), ("lodo", tag_lodo)):
+                    d = out / "runs" / tag
+                    if not d.is_dir():
+                        continue
+                    ck = torch.load(train_mod.resolve_recorded(
+                        str(next(d.glob("checkpoints/*.pt")))), map_location=device,
+                        weights_only=False)
+                    met = json.loads(next(d.glob("metrics_*.json")).read_text(encoding="utf-8"))
+                    net = build(model, args.duration).to(device)
+                    net.load_state_dict(ck["state_dict"])
+                    thr = float(met.get("threshold", 0.5))
+                    for nname, stats in (("per_record", percall), ("frozen_oracle", None)):
+                        score, y, _ = train_mod.score_batches(
+                            net, loader(test, norm, args.duration, stats=stats), device)
+                        auc = train_mod.metrics_from_scores(y, score, thr)["roc_auc"]
+                        rows.append(dict(target=target, model=model, seed=seed, trained_on=label,
+                                         normalisation=nname, auc=round(float(auc), 4)))
+                print(f"done {target} {model} seed{seed}", flush=True)
+
+    df = pd.DataFrame(rows)
+    df.to_csv(out / "exp4_norm_decomposition.csv", index=False)
+    print()
+    print(df.pivot_table(index=["target", "model", "seed"], columns=["trained_on", "normalisation"],
+                         values="auc").to_string())
+
+
+if __name__ == "__main__":
+    main()

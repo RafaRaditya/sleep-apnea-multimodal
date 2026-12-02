@@ -172,13 +172,16 @@ def main() -> None:
     ap.add_argument("--seed", type=int, default=TRAIN_CFG["seed"])
     ap.add_argument("--duration", type=int, default=TRAIN_CFG["duration_s"])
     ap.add_argument("--out", default=None)
+    ap.add_argument("--train-dir", default=None,
+                    help="override source train directory (for isolated smoke checks)")
     ap.add_argument("--device", default="auto", help="auto | cpu | cuda | cuda:0")
     ap.add_argument("--workers", type=int, default=0)
     args = ap.parse_args()
 
     device = train_mod.pick_device(args.device)
 
-    train_dir = ROOT / "artifacts" / "train" / f"seed{args.seed}_{args.duration}s"
+    train_dir = (Path(args.train_dir).resolve() if args.train_dir
+                 else ROOT / "artifacts" / "train" / f"seed{args.seed}_{args.duration}s")
     frozen_path = train_dir / "frozen.json"
     if not frozen_path.exists():
         raise SystemExit(f"missing freeze record: {frozen_path}")

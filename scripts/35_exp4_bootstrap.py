@@ -19,56 +19,18 @@ Run: python scripts/35_exp4_bootstrap.py
 
 from __future__ import annotations
 
-import json
-import sys
-from importlib import import_module
+import argparse
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
-import torch
 from sklearn.metrics import roc_auc_score
-from torch.utils.data import DataLoader
 
-SCRIPTS = Path(__file__).resolve().parent
-sys.path.insert(0, str(SCRIPTS))
-from models import build  # noqa: E402
-
-train_mod = import_module("15_train")
-dataset_mod = import_module("08_dataset")
-
-ROOT = SCRIPTS.parent
-OUT = ROOT / "artifacts" / "exp4" / "seed42-1337-2024_30s"
-WIN = ROOT / "artifacts" / "windows"
-DUR = 30
-DATASETS = ("UCDDB", "MIT-BIH_PSG")
+ROOT = Path(__file__).resolve().parents[1]
+DATASETS = ("UCDDB", "MIT-BIH_PSG", "Apnea-ECG")
+SHORT_TAG = {"UCDDB": "UCDDB", "MIT-BIH_PSG": "PSG", "Apnea-ECG": "APN"}
 N_BOOT = 2000
 RNG_SEED = 20261129
-
-
-def frozen_predictions(seed: int, target: str, model: str, tag: str,
-                       manifest: pd.DataFrame, norm: dict,
-                       device: torch.device) -> pd.DataFrame:
-    """Re-score a LODO run on the frozen protocol and persist the predictions."""
-    d = OUT / "runs" / tag
-    base = manifest[manifest.seed == seed]
-    test = base[base.split.eq("test") & base.dataset.eq(target)].reset_index(drop=True)
-    ck = torch.load(train_mod.resolve_recorded(str(next(d.glob("checkpoints/*.pt")))),
-                    map_location=device, weights_only=False)
-    # The checkpoint carries weights and epoch metadata but not the frozen threshold; that was
-    # chosen on validation and recorded in metrics_<model>.json by train_one.
-    metrics = json.loads(next(d.glob("metrics_*.json")).read_text(encoding="utf-8"))
-    threshold = float(metrics["threshold"])
-    net = build(model, DUR).to(device)
-    net.load_state_dict(ck["state_dict"])
-    ds = dataset_mod.WindowDataset(test, norm, DUR, cache_size=64)
-    ld = DataLoader(ds, batch_size=train_mod.TRAIN_CFG["batch_size"], shuffle=False,
-                    num_workers=0, drop_last=False)
-    score, y, _ = train_mod.score_batches(net, ld, device)
-    frame = pd.DataFrame({"subject_id": test.subject_id.to_numpy(), "label": y,
-                          "score": score, "pred": (score >= threshold).astype(int)})
-    frame.to_csv(d / f"test_predictions_frozen_{model}.csv", index=False)
-    return frame
 
 
 def boot(frame: pd.DataFrame, rng: np.random.Generator) -> dict:
@@ -107,45 +69,41 @@ def boot(frame: pd.DataFrame, rng: np.random.Generator) -> dict:
 
 
 def main() -> None:
-    device = torch.device("cpu")
-    manifest = pd.read_csv(WIN / f"windows_{DUR}s.csv", low_memory=False)
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--duration", type=int, default=30)
+    ap.add_argument("--dir", default=None)
+    args = ap.parse_args()
+
+    out = (Path(args.dir) if args.dir
+           else ROOT / "artifacts" / "exp4" / f"seed42-1337-2024_{args.duration}s")
     rng = np.random.default_rng(RNG_SEED)
     rows = []
 
     for seed in (42, 1337, 2024):
-        norm = dataset_mod.load_norm(seed, DUR)
         for target in DATASETS:
             for model in ("proposed", "ecg_only", "resp_only", "simple_fusion"):
                 for config in ("single", "combined", "lodo"):
-                    tag = (f"{config}_{target}_{model}_seed{seed}"
-                           .replace("MIT-BIH_PSG", "PSG"))
-                    d = OUT / "runs" / tag
+                    tag = f"{config}_{SHORT_TAG[target]}_{model}_seed{seed}"
+                    d = out / "runs" / tag
                     if not d.is_dir():
                         continue
-                    frozen_file = d / f"test_predictions_frozen_{model}.csv"
-                    if config == "lodo":
-                        frame = (pd.read_csv(frozen_file) if frozen_file.exists()
-                                 else frozen_predictions(seed, target, model, tag,
-                                                         manifest, norm, device))
-                    else:
-                        frame = pd.read_csv(next(d.glob("test_predictions_*.csv")))
-                    res = boot(frame, rng)
-                    rows.append(dict(target=target, config=config, model=model, seed=seed,
-                                     normalisation="frozen", **res))
+                    frame = pd.read_csv(d / f"test_predictions_{model}.csv")
+                    rows.append(dict(target=target, config=config, eval_set="test",
+                                     model=model, seed=seed, **boot(frame, rng)))
+                    all_file = d / f"test_all_predictions_{model}.csv"
+                    if config == "lodo" and all_file.exists():
+                        all_frame = pd.read_csv(all_file)
+                        rows.append(dict(target=target, config="lodo_all", eval_set="test_all",
+                                         model=model, seed=seed, **boot(all_frame, rng)))
             print("done", target, seed, flush=True)
 
     df = pd.DataFrame(rows)
-    df.to_csv(OUT / "exp4_bootstrap_by_seed.csv", index=False)
+    df.to_csv(out / "exp4_bootstrap_by_seed.csv", index=False)
 
-    print(f"\nwrote {OUT / 'exp4_bootstrap_by_seed.csv'}  ({len(df)} rows, {N_BOOT} resamples)")
-    print("\n--- does the interval mean anything? ---")
+    print(f"\nwrote {out / 'exp4_bootstrap_by_seed.csv'}  ({len(df)} rows, {N_BOOT} resamples)")
     for (tgt, cfg), g in df.groupby(["target", "config"]):
         print(f"  {tgt:12s} {cfg:9s} subjects={sorted(g.n_subjects.unique())} "
               f"distinct_resamples={sorted(g.distinct_resamples.unique())}")
-
-    print("\n--- context: point estimates, mean over seeds (per-subject AUC) ---")
-    print(df.groupby(["target", "config"])[["pooled_median", "subj_median"]]
-          .mean().round(4).to_string())
 
 
 if __name__ == "__main__":

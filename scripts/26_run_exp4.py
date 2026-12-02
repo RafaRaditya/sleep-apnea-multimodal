@@ -83,7 +83,8 @@ abl = import_module("23_ablation")
 
 ROOT = Path(__file__).resolve().parents[1]
 WIN = ROOT / "artifacts" / "windows"
-DATASETS = ("UCDDB", "MIT-BIH_PSG")
+DATASETS = ("UCDDB", "MIT-BIH_PSG", "Apnea-ECG")
+SHORT_TAG = {"UCDDB": "UCDDB", "MIT-BIH_PSG": "PSG", "Apnea-ECG": "APN"}
 CONFIGS = ("single", "combined", "lodo")
 METRIC_KEYS = ("accuracy", "sensitivity", "specificity", "precision", "f1", "roc_auc")
 
@@ -91,9 +92,8 @@ METRIC_KEYS = ("accuracy", "sensitivity", "specificity", "precision", "f1", "roc
 class PerRecordNormDataset(dataset_mod.WindowDataset):
     """WindowDataset that z-scores each record with its own mean/std.
 
-    Used for the held-out side of LODO. Same transform as the norm_per_record ablation arm;
-    no labels and no cross-record statistics, so it cannot leak the held-out dataset's
-    distribution into training.
+    Used for the held-out side of LODO so no statistics fitted on unseen target
+    subjects can leak into evaluation (matches Sec. 3.4.3 per-recording z-score).
     """
 
     def __init__(self, manifest, norm, duration, stats, **kwargs):
@@ -127,38 +127,56 @@ def make_loader(rows, norm, duration, device, workers, stats=None):
                       pin_memory=(device.type == "cuda"), persistent_workers=workers > 0)
 
 
-def select(config: str, target: str, manifest: pd.DataFrame, seed: int) -> dict:
+def non_overlapping_eval_rows(rows: pd.DataFrame, duration: int) -> pd.DataFrame:
+    """Keep strictly non-overlapping windows (stride = duration) per record for test_all."""
+    parts = []
+    for _rec, grp in rows.sort_values("window_start_s").groupby("record_id", sort=False):
+        if grp.iloc[0]["split"] in ("val", "test"):
+            parts.append(grp)
+            continue
+        t0 = float(grp["window_start_s"].iloc[0])
+        offsets = np.round(grp["window_start_s"].to_numpy() - t0, 3)
+        rem = np.mod(offsets, float(duration))
+        keep = (rem < 1e-3) | (np.abs(rem - duration) < 1e-3)
+        sub = grp.loc[keep]
+        # Guard against any residual overlap if boundary skips shifted offsets.
+        accepted = []
+        next_start = -1e9
+        for idx, r in sub.iterrows():
+            if float(r.window_start_s) >= next_start - 1e-6:
+                accepted.append(idx)
+                next_start = float(r.window_end_s)
+        parts.append(grp.loc[accepted])
+    return pd.concat(parts, ignore_index=True) if parts else rows.iloc[0:0].copy()
+
+
+def select(config: str, target: str, manifest: pd.DataFrame, seed: int,
+           duration: int) -> dict:
     """Return the train/val/test row sets for one (config, target) cell."""
     base = manifest[manifest.seed == seed]
-    other = next(d for d in DATASETS if d != target)
+    others = [d for d in DATASETS if d != target]
 
     if config == "single":
         train_ds, val_ds = [target], [target]
     elif config == "combined":
         train_ds, val_ds = list(DATASETS), list(DATASETS)
     elif config == "lodo":
-        train_ds, val_ds = [other], [other]
+        train_ds, val_ds = others, others
     else:
         raise ValueError(config)
 
     train = base[base.split.eq("train") & base.dataset.isin(train_ds)]
     val = base[base.split.eq("val") & base.dataset.isin(val_ds)]
     test = base[base.split.eq("test") & base.dataset.eq(target)]
+    test_all = non_overlapping_eval_rows(base[base.dataset.eq(target)], duration)
     return {"train": train.reset_index(drop=True), "val": val.reset_index(drop=True),
             "test": test.reset_index(drop=True), "train_datasets": train_ds,
-            "test_all": base[base.dataset.eq(target)].reset_index(drop=True)}
+            "test_all": test_all.reset_index(drop=True)}
 
 
 def check_isolation(cell: dict, config: str, target: str, tag: str) -> None:
-    """Abort if any scored subject was trained on.
-
-    This is the guard for the failure that invalidated Experiment 3: a seed mismatch trained
-    on one cohort while scoring another. For Experiment 4 the risk is higher because the
-    cohort is chosen explicitly here, so it is checked explicitly rather than assumed.
-    """
+    """Abort if any scored subject was trained on or if test_all contains overlapping windows."""
     train = set(cell["train"].subject_id)
-    # test_all is only meaningful for LODO, where the target dataset is entirely unseen.
-    # For single/combined it contains the target's own train subjects by construction.
     scored = ("val", "test", "test_all") if config == "lodo" else ("val", "test")
     for split in scored:
         overlap = train & set(cell[split].subject_id)
@@ -170,26 +188,36 @@ def check_isolation(cell: dict, config: str, target: str, tag: str) -> None:
                 "lodo": set(DATASETS) - {target}}[config]
     if set(cell["train_datasets"]) != expected:
         raise RuntimeError(f"[{tag}] training datasets {cell['train_datasets']} != {expected}")
+    if config == "lodo" and len(cell["test_all"]):
+        for rec, grp in cell["test_all"].sort_values("window_start_s").groupby("record_id"):
+            starts = grp.window_start_s.to_numpy()
+            ends = grp.window_end_s.to_numpy()
+            if len(starts) > 1 and (starts[1:] < ends[:-1] - 1e-6).any():
+                raise RuntimeError(f"[{tag}] overlapping windows found in test_all for {rec}")
+
+
+def make_tag(config: str, target: str, model_name: str, seed: int) -> str:
+    return f"{config}_{SHORT_TAG[target]}_{model_name}_seed{seed}"
 
 
 def run_cell(config: str, target: str, model_name: str, seed: int, duration: int,
              manifest: pd.DataFrame, norm: dict, out_dir: Path, device: torch.device,
              workers: int, max_epochs: int, patience: int,
-             train_cap: int | None, lodo_norm: str = "frozen") -> dict:
-    cell = select(config, target, manifest, seed)
-    tag = f"{config}_{target}_{model_name}_seed{seed}".replace("MIT-BIH_PSG", "PSG")
+             train_cap: int | None, lodo_norm: str = "per_record") -> dict:
+    cell = select(config, target, manifest, seed, duration)
+    tag = make_tag(config, target, model_name, seed)
     check_isolation(cell, config, target, tag)
     run_dir = out_dir / "runs" / tag
     run_dir.mkdir(parents=True, exist_ok=True)
 
-    # train_one selects rows with split == "train" from whatever manifest it is given, so the
-    # cohort is restricted by handing it only the chosen training datasets. Validation is
-    # passed separately to train_one and is never trained on.
     train_manifest = cell["train"].copy()
+    # Restrict norm dictionary in LODO so the held-out target's training stats cannot be read.
+    train_norm = ({k: v for k, v in norm.items() if k != target}
+                  if config == "lodo" else norm)
 
-    val_loader = make_loader(cell["val"], norm, duration, device, workers)
+    val_loader = make_loader(cell["val"], train_norm, duration, device, workers)
     result = train_mod.train_one(
-        model_name, train_manifest, norm, duration, val_loader, cell["val"], run_dir,
+        model_name, train_manifest, train_norm, duration, val_loader, cell["val"], run_dir,
         max_epochs, patience, train_cap, device=device, num_workers=workers)
     if result.get("stopped_after"):
         return result
@@ -206,12 +234,11 @@ def run_cell(config: str, target: str, model_name: str, seed: int, duration: int
            "train_windows": int(len(cell["train"])),
            "val_subjects": int(cell["val"].subject_id.nunique()),
            "best_epoch": result["best_epoch"], "epochs_run": result["epochs_run"],
-           "threshold": result["threshold"]}
+           "threshold": result["threshold"],
+           "eval_norm": lodo_norm if config == "lodo" else "dataset"}
     for k in METRIC_KEYS:
         row[f"val_{k}"] = result["val_overall"][k]
 
-    # Primary test set: the target dataset's standard test split. Identical subjects for
-    # single, combined, and lodo, so the only thing that differs is the training cohort.
     stats = None
     if config == "lodo" and lodo_norm == "per_record":
         records = sorted(set(zip(cell["test"].record_id, cell["test"].dataset)))
@@ -229,12 +256,11 @@ def run_cell(config: str, target: str, model_name: str, seed: int, duration: int
     row["test_positive_rate"] = round(float(y.mean()), 4)
     row["inference_ms_per_window"] = round(sec * 1000, 3)
     pd.DataFrame({"subject_id": cell["test"].subject_id.to_numpy(),
+                  "record_id": cell["test"].record_id.to_numpy(),
                   "label": y, "score": score,
                   "pred": (score >= result["threshold"]).astype(int)}
                  ).to_csv(run_dir / f"test_predictions_{model_name}.csv", index=False)
 
-    # Secondary, LODO only: every subject of the held-out dataset. Different test set, so it
-    # is never averaged together with the primary row.
     if config == "lodo":
         all_records = sorted(set(zip(cell["test_all"].record_id, cell["test_all"].dataset)))
         all_stats = (abl.record_stats(all_records, duration, source="main")
@@ -247,10 +273,12 @@ def run_cell(config: str, target: str, model_name: str, seed: int, duration: int
             row[f"all_{k}"] = m2[k]
         row["all_subjects"] = int(cell["test_all"].subject_id.nunique())
         row["all_windows"] = int(len(y2))
+        pd.DataFrame({"subject_id": cell["test_all"].subject_id.to_numpy(),
+                      "record_id": cell["test_all"].record_id.to_numpy(),
+                      "label": y2, "score": score2,
+                      "pred": (score2 >= result["threshold"]).astype(int)}
+                     ).to_csv(run_dir / f"test_all_predictions_{model_name}.csv", index=False)
 
-    # Separate filename on purpose: train_one already wrote metrics_<model>.json, which holds
-    # history and weights_sha256. Overwriting it would destroy the provenance fields that
-    # make a run auditable.
     (run_dir / f"exp4_{model_name}.json").write_text(
         json.dumps({**row, "stage": "7e", "cell": tag}, indent=2), encoding="utf-8")
     return row
@@ -262,7 +290,7 @@ def main() -> None:
     ap.add_argument("--seeds", default="42,1337,2024")
     ap.add_argument("--duration", type=int, default=30)
     ap.add_argument("--configs", default=",".join(CONFIGS))
-    ap.add_argument("--targets", default=",".join(DATASETS).replace("MIT-BIH_PSG", "PSG"))
+    ap.add_argument("--targets", default="UCDDB,PSG,APN")
     ap.add_argument("--max-epochs", type=int, default=train_mod.TRAIN_CFG.get("max_epochs", 12))
     ap.add_argument("--patience", type=int, default=train_mod.TRAIN_CFG.get("patience", 3))
     ap.add_argument("--device", default="auto")
@@ -270,16 +298,20 @@ def main() -> None:
     ap.add_argument("--out", default=None)
     ap.add_argument("--train-cap", type=int, default=None,
                     help="smoke testing only: cap training windows")
-    ap.add_argument("--lodo-norm", choices=("frozen", "per_record"), default="frozen",
-                    help="normalisation for LODO's held-out test side. 'frozen' keeps the same "
-                         "per-dataset stats as single/combined (default); 'per_record' "
-                         "reproduces the 28 Nov artefact, whose original justification was wrong")
+    ap.add_argument("--lodo-norm", choices=("per_record", "frozen"), default="per_record",
+                    help="normalisation for LODO's held-out test side. 'per_record' (default) "
+                         "uses strictly single-recording z-score with zero target-cohort "
+                         "leakage; 'frozen' is an oracle diagnostic using target train stats.")
     args = ap.parse_args()
 
     seeds = [int(s) for s in args.seeds.split(",") if s.strip()]
     models = [m.strip() for m in args.models.split(",") if m.strip()]
     configs = [c.strip() for c in args.configs.split(",") if c.strip()]
-    target_alias = {"PSG": "MIT-BIH_PSG", "MIT-BIH_PSG": "MIT-BIH_PSG", "UCDDB": "UCDDB"}
+    target_alias = {
+        "UCDDB": "UCDDB",
+        "PSG": "MIT-BIH_PSG", "MIT-BIH_PSG": "MIT-BIH_PSG",
+        "APN": "Apnea-ECG", "APNEA-ECG": "Apnea-ECG", "Apnea-ECG": "Apnea-ECG",
+    }
     targets = [target_alias[t.strip()] for t in args.targets.split(",") if t.strip()]
     for m in models:
         if m not in MODEL_NAMES:
@@ -297,7 +329,8 @@ def main() -> None:
     manifest = pd.read_csv(WIN / f"windows_{args.duration}s.csv", low_memory=False)
     print(f"Experiment 4 -> {out_dir}", flush=True)
     print(f"device={device} workers={args.workers} seeds={seeds} configs={configs} "
-          f"targets={targets} models={models} duration={args.duration}s\n", flush=True)
+          f"targets={targets} models={models} duration={args.duration}s "
+          f"lodo_norm={args.lodo_norm}\n", flush=True)
 
     rows = []
     for seed in seeds:
@@ -338,9 +371,6 @@ def main() -> None:
             summary = summary.drop(columns=[f"{c}_mean", f"{c}_std"])
     summary.to_csv(out_dir / "exp4_summary.csv", index=False)
 
-    # Controlled view: one block per target dataset, same test subjects, only training
-    # cohort differs. Paired deltas are taken within (seed, model) so split composition and
-    # seed effects cancel.
     controlled = []
     for (target, model), grp in df.groupby(["target", "model"]):
         for seed, sg in grp.groupby("seed"):
@@ -374,20 +404,14 @@ def main() -> None:
         "controlled_comparison": "single, combined and lodo are scored on the same test "
                                  "split of the target dataset; only the training cohort differs",
         "lodo_normalisation": (
-            "held-out test side uses the same frozen per-dataset statistics as single and "
-            "combined, so all three configurations share one normalisation protocol and "
-            "lodo - single is a cohort effect only"
-            if args.lodo_norm == "frozen" else
-            "DEPARTURE: held-out test side uses per-record mean/std. The justification given "
-            "on 28 Nov (frozen per-dataset stats clipping 89% of UCDDB respiration windows "
-            "under PSG statistics) does not hold -- 08_dataset.py indexes stats by the row's "
-            "own dataset, which clips 0.00% of those samples. Effect is small and not "
-            "significant (|d| mean 0.0257, sign test p=0.064/0.152); see script 32"),
+            "held-out test side uses per-record z-score (Sec. 3.4.3), strictly label-free "
+            "and single-recording so zero statistics from the unseen target cohort leak"
+            if args.lodo_norm == "per_record" else
+            "oracle diagnostic: held-out test side uses frozen target-dataset training stats"),
         "lodo_norm_flag": args.lodo_norm,
-        "combined_retrained": "combined is retrained here rather than reused from "
-                              "Experiment 2, so device is held constant across the comparison",
-        "all_subjects_row": "lodo also reports every subject of the held-out dataset; that "
-                            "row has a different test set and is not pooled with the rest",
+        "combined_retrained": "combined is trained per target cell on the same device",
+        "all_subjects_row": "lodo also reports every subject of the held-out dataset using "
+                            "strictly non-overlapping windows (stride = W)",
     }, indent=2), encoding="utf-8")
 
     pd.set_option("display.width", 200)

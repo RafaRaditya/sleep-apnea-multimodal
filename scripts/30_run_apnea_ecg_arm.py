@@ -153,15 +153,18 @@ def main() -> None:
     # Written into the run directory as well, because a shared location under
     # artifacts/windows_apnea_ecg/ is not downloaded with the results: the provenance of the
     # transform that produced these numbers has to travel with them.
-    norm_all = {}
+    norm_run = {}
+    norm_shared = json.loads(NORM_PATH.read_text(encoding="utf-8")) if NORM_PATH.exists() else {}
     for seed in seeds:
         train_rows = manifest[(manifest.seed == seed) & (manifest.split == "train")]
-        norm_all[str(seed)] = {f"{args.duration}s": fit_norm(train_rows, args.duration)}
-        st = norm_all[str(seed)][f"{args.duration}s"]["Apnea-ECG"]["ecg"]
+        fitted = fit_norm(train_rows, args.duration)
+        norm_run[str(seed)] = {f"{args.duration}s": fitted}
+        norm_shared.setdefault(str(seed), {})[f"{args.duration}s"] = fitted
+        st = fitted["Apnea-ECG"]["ecg"]
         print(f"seed {seed} norm: mean={st['mean']:.4f} std={st['std']:.4f} "
               f"from {st['n_values']:,} training samples", flush=True)
-    NORM_PATH.write_text(json.dumps(norm_all, indent=2), encoding="utf-8")
-    (out_dir / "norm_stats.json").write_text(json.dumps(norm_all, indent=2), encoding="utf-8")
+    NORM_PATH.write_text(json.dumps(norm_shared, indent=2), encoding="utf-8")
+    (out_dir / "norm_stats.json").write_text(json.dumps(norm_run, indent=2), encoding="utf-8")
 
     rows = []
     for seed in seeds:
@@ -269,17 +272,17 @@ def main() -> None:
         "seeds": seeds, "models": models, "duration_s": args.duration,
         "device": str(device), "workers": args.workers, "train_cap": args.train_cap,
         "dataset": "Apnea-ECG",
-        "why_separate": "ECG-only database: no respiratory channel, so it cannot enter the "
-                        "multimodal path. Kept in its own split and cache by design.",
-        "label_rule": "per-minute A/N annotation; the window inherits the label of the minute "
-                      "it starts in. Coarser than the PSG 30 s epoch rule: weak label.",
-        "severity": "positive-minute fraction; Apnea-ECG ships no AHI",
+        "why_separate": "Full 70-record ECG-only arm (32 unique patients); the 62 records "
+                        "without companion *r airflow cannot enter the multimodal path.",
+        "label_rule": "per-minute A/N annotation; windows lie strictly inside a single "
+                      "annotated minute and inherit its label.",
+        "severity": "mean patient AHI from additional-information.txt across 32 unique patients",
         "normalisation": "fitted on this dataset's training windows only, per seed and "
                          "duration (artifacts/windows_apnea_ecg/norm_stats.json)",
         "models_allowed": list(ALLOWED),
         "models_refused": REFUSED,
-        "comparability": "numbers from this arm are NOT comparable to the multimodal tables: "
-                         "different cohort, single channel, and minute-level labels",
+        "comparability": "supplementary ECG-only benchmark; not directly comparable to the "
+                         "44-subject multimodal cohort",
     }, indent=2), encoding="utf-8")
 
     pd.set_option("display.width", 200)

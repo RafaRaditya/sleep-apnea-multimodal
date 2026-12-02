@@ -52,14 +52,18 @@ CONFIG = {
 def process_unfiltered(rec_id: str, dataset: str) -> dict:
     if dataset == "UCDDB":
         ecg, fs_ecg, resp, fs_resp, duration, resp_name, resp_type = prep.load_ucddb(rec_id)
-    else:
+    elif dataset == "MIT-BIH_PSG":
         ecg, fs_ecg, resp, fs_resp, duration, resp_name, resp_type = prep.load_psg(rec_id)
+    elif dataset == "Apnea-ECG":
+        ecg, fs_ecg, resp, fs_resp, duration, resp_name, resp_type = prep.load_apnea_ecg_multimodal(rec_id)
+    else:
+        raise ValueError(f"unknown dataset: {dataset}")
 
     ecg = np.nan_to_num(ecg, nan=0.0, posinf=0.0, neginf=0.0)
     resp = np.nan_to_num(resp, nan=0.0, posinf=0.0, neginf=0.0)
 
-    ecg_r = prep.resample(ecg, fs_ecg, prep.ECG_FS)
-    resp_r = prep.resample(resp, fs_resp, prep.RESP_FS)
+    ecg_r = prep.resample(ecg, fs_ecg, prep.ECG_FS) if abs(fs_ecg - prep.ECG_FS) > 1e-9 else ecg.copy()
+    resp_r = prep.resample(resp, fs_resp, prep.RESP_FS) if abs(fs_resp - prep.RESP_FS) > 1e-9 else resp.copy()
 
     n = min(len(ecg_r), int(round(len(resp_r) * prep.ECG_FS / prep.RESP_FS)))
     ecg_r = ecg_r[:n]
@@ -100,6 +104,12 @@ def main() -> None:
             continue
         rows.append(process_unfiltered(rec_id, "MIT-BIH_PSG"))
         print("PSG", rec_id, flush=True)
+
+    for rec_id in prep.POLICY["multimodal_policy"].get("apnea_ecg_multimodal_records", []):
+        if rec_id in EXCLUDED:
+            continue
+        rows.append(process_unfiltered(rec_id, "Apnea-ECG"))
+        print("Apnea-ECG", rec_id, flush=True)
 
     with (OUT / "signal_qc_unfiltered.csv").open("w", newline="", encoding="utf-8") as fh:
         writer = csv.DictWriter(fh, fieldnames=list(rows[0].keys()))

@@ -6,14 +6,15 @@ No training. Produces:
   artifacts/windows/windows_30s.csv
   artifacts/windows/window_summary.json
 
-Decisions (provisional unless stated):
-  - Apnea-ECG excluded (ECG-only, no respiratory channel).
-  - UCDDB respiration channel: Sum (effort sum), matching slpdb Resp (sum).
+Decisions (from config/policy.json and paper RM (1).pdf):
+  - Three multimodal datasets: UCDDB (Flow), MIT-BIH_PSG (Resp nasal, excluding
+    unannotated slp41/slp45), and Apnea-ECG (8 companion *r airflow records).
   - Positive = apnea OR hypopnea only; POSSIBLE and PB EVENT are not positive.
-  - Window positive if >=50% overlap with union of positive intervals.
-  - Train stride = W/2 (provisional, paper leaves stride TBD);
-    validation/test stride = W (non-overlapping, per paper).
-  - Splits: 70/15/15, stratified by severity, seeds 42/1337/2024.
+  - Event/epoch labels: window positive if >=50% overlap with positive intervals.
+  - Per-minute labels (Apnea-ECG): window must lie strictly inside a single
+    annotated minute and inherits that minute's A/N label.
+  - Train stride = W/2; validation/test stride = W (non-overlapping).
+  - Splits: 70/15/15 per dataset, stratified by subject severity, seeds 42/1337/2024.
 """
 
 from __future__ import annotations
@@ -23,7 +24,9 @@ import csv
 import json
 import random
 import re
+import sys
 from datetime import datetime
+from importlib import import_module
 from pathlib import Path
 
 import numpy as np
@@ -31,10 +34,14 @@ import pandas as pd
 import pyedflib
 import wfdb
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+parse_apnea_ecg_demographics = import_module("01_audit").parse_apnea_ecg_demographics
+
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "dataset-rm" / "dataset-rm"
 POLICY = json.loads((ROOT / "config" / "policy.json").read_text(encoding="utf-8"))
 EXCLUDED_RECORDS = set(POLICY["multimodal_policy"]["excluded_records"])
+APNEA_MULTIMODAL_RECORDS = list(POLICY["multimodal_policy"].get("apnea_ecg_multimodal_records", []))
 OUT_SPLIT = ROOT / "artifacts" / "splits"
 OUT_WIN = ROOT / "artifacts" / "windows"
 OUT_SPLIT.mkdir(parents=True, exist_ok=True)
@@ -44,6 +51,7 @@ SEEDS = [42, 1337, 2024]
 DURATIONS = [10, 30]
 TRAIN_STRIDE_FRACTION = 0.5
 POSITIVE_OVERLAP = 0.5
+MINUTE_S = 60.0
 APNEA_TOKENS = {"H", "HA", "OA", "X", "CA", "CAA"}
 UCDDB_POSITIVE_TYPES = ("HYP", "APNEA")
 
@@ -171,6 +179,36 @@ def psg_records() -> list[dict]:
     return records, skipped
 
 
+def apnea_ecg_records() -> tuple[list[dict], dict[str, float]]:
+    apn_dir = DATA / "apnea-ecg" / "DESTINATION"
+    rec_to_subj, ahi_by_rec = parse_apnea_ecg_demographics(apn_dir)
+    records = []
+    ahi_by_subj: dict[str, list[float]] = collections.defaultdict(list)
+    for rec_id in APNEA_MULTIMODAL_RECORDS:
+        if rec_id in EXCLUDED_RECORDS:
+            continue
+        rec_e = wfdb.rdheader(str(apn_dir / rec_id))
+        rec_r = wfdb.rdheader(str(apn_dir / f"{rec_id}r"))
+        duration = min(rec_e.sig_len / rec_e.fs, rec_r.sig_len / rec_r.fs)
+        ann = wfdb.rdann(str(apn_dir / rec_id), "apn")
+        labels = np.array([1 if s == "A" else (0 if s == "N" else -1) for s in ann.symbol],
+                          dtype=np.int8)
+        valid_end = min(duration, len(labels) * MINUTE_S)
+        positive = [(i * MINUTE_S, min((i + 1) * MINUTE_S, valid_end))
+                    for i, lbl in enumerate(labels) if lbl == 1 and i * MINUTE_S < valid_end]
+        subj = rec_to_subj[rec_id]
+        ahi_by_subj[subj].append(ahi_by_rec[rec_id])
+        records.append({
+            "dataset": "Apnea-ECG", "record_id": rec_id, "subject_id": subj,
+            "duration_s": duration, "valid_start_s": 0.0, "valid_end_s": valid_end,
+            "positive_intervals": merge_intervals(positive),
+            "ambiguous_intervals": [],
+            "minute_labels": labels,
+            "label_source": "60s_minute",
+        })
+    return records, {s: float(np.mean(v)) for s, v in ahi_by_subj.items()}
+
+
 def subject_severity(records: list[dict]) -> dict[str, float]:
     severity = {}
     for r in records:
@@ -182,11 +220,15 @@ def subject_severity(records: list[dict]) -> dict[str, float]:
 
 
 def stratified_split(subjects: list[str], severity: dict[str, float], seed: int) -> dict[str, str]:
-    """70/15/15 by severity tercile, allocated proportionally with integer rounding."""
+    """70/15/15 by severity quantile bins, allocated proportionally with integer rounding."""
     rng = random.Random(seed)
     ordered = sorted(subjects, key=lambda s: (severity[s], s))
-    bins = [list(b) for b in np.array_split(np.array(ordered, dtype=object), 3)]
     n = len(ordered)
+    k_target = max(2, round(0.15 * n))
+    # Use 2 bins (low vs high severity) when a 15% split takes only 2 subjects, so every
+    # split draws one low-severity and one high-severity subject instead of dropping a tercile.
+    n_bins = 2 if k_target < 3 else 3
+    bins = [list(b) for b in np.array_split(np.array(ordered, dtype=object), n_bins)]
 
     def allocate(k: int) -> list[int]:
         sizes = np.array([len(b) for b in bins], dtype=float)
@@ -206,8 +248,7 @@ def stratified_split(subjects: list[str], severity: dict[str, float], seed: int)
 
     assignment = {}
     for split in ("val", "test"):
-        k = max(2, round(0.15 * n))
-        counts = allocate(k)
+        counts = allocate(k_target)
         for i, b in enumerate(bins):
             take = min(counts[i], len(b))
             for s in rng.sample(b, take):
@@ -228,13 +269,27 @@ def window_rows(record: dict, split: str, window_s: int, train_stride_s: float) 
     start = float(record["valid_start_s"])
     rows = []
     stats = {"n": 0, "positive": 0, "ambiguous_only": 0, "near_threshold": 0,
-             "excluded_lead_in_s": round(record["valid_start_s"], 1)}
+             "skipped_boundary": 0, "excluded_lead_in_s": round(record["valid_start_s"], 1)}
+    minute_labels = record.get("minute_labels")
+    last_end = start
     while start + window_s <= record["valid_end_s"] + 1e-9:
         end = start + window_s
-        frac = overlap_seconds(start, end, record["positive_intervals"]) / window_s
-        label = int(frac >= POSITIVE_OVERLAP)
-        ambiguous = overlap_seconds(start, end, record["ambiguous_intervals"]) / window_s
+        if minute_labels is not None:
+            m_start = int(start // MINUTE_S)
+            m_end = int((end - 1e-9) // MINUTE_S)
+            if m_start != m_end or m_start >= len(minute_labels) or minute_labels[m_start] < 0:
+                stats["skipped_boundary"] += 1
+                start += stride
+                continue
+            label = int(minute_labels[m_start])
+            frac = float(label)
+            ambiguous = 0.0
+        else:
+            frac = overlap_seconds(start, end, record["positive_intervals"]) / window_s
+            label = int(frac >= POSITIVE_OVERLAP)
+            ambiguous = overlap_seconds(start, end, record["ambiguous_intervals"]) / window_s
         rows.append((round(start, 1), round(end, 1), label, round(frac, 4), round(ambiguous, 4)))
+        last_end = end
         stats["n"] += 1
         stats["positive"] += label
         if not label and ambiguous > 0:
@@ -242,18 +297,21 @@ def window_rows(record: dict, split: str, window_s: int, train_stride_s: float) 
         if 0.4 <= frac <= 0.6:
             stats["near_threshold"] += 1
         start += stride
-    stats["unused_tail_s"] = round(max(0.0, record["valid_end_s"] - start), 1)
+    stats["unused_tail_s"] = round(max(0.0, record["valid_end_s"] - last_end), 1)
     return rows, stats
 
 
 def main() -> None:
     ucddb, ucddb_ahi = ucddb_records()
     psg, skipped_psg = psg_records()
-    records = ucddb + psg
+    apnea, apnea_ahi = apnea_ecg_records()
+    records = ucddb + psg + apnea
 
     severity = subject_severity(records)
     for rec in ucddb:
         severity[rec["subject_id"]] = ucddb_ahi[rec["subject_id"]]
+    for rec in apnea:
+        severity[rec["subject_id"]] = apnea_ahi[rec["subject_id"]]
 
     subjects_by_dataset = collections.defaultdict(set)
     for r in records:
@@ -262,7 +320,8 @@ def main() -> None:
     split_rows = []
     assignments = {}
     for seed in SEEDS:
-        for dataset, subjects in subjects_by_dataset.items():
+        for dataset in ("UCDDB", "MIT-BIH_PSG", "Apnea-ECG"):
+            subjects = subjects_by_dataset[dataset]
             assign = stratified_split(sorted(subjects), severity, seed)
             for subject, split in sorted(assign.items()):
                 assignments[(seed, dataset, subject)] = split
@@ -298,6 +357,7 @@ def main() -> None:
                     counters[key]["windows"] += stats["n"]
                     counters[key]["positive"] += stats["positive"]
                     counters[key]["ambiguous_only"] += stats["ambiguous_only"]
+                    counters[key]["skipped_boundary"] += stats["skipped_boundary"]
                     counters[key]["lead_in_s"] += stats["excluded_lead_in_s"]
                     counters[key]["tail_s"] += stats["unused_tail_s"]
                     per_record_near[(seed, rec["record_id"])] = stats["near_threshold"]
@@ -312,6 +372,7 @@ def main() -> None:
                 "positive": c["positive"],
                 "positive_fraction": round(c["positive"] / c["windows"], 4) if c["windows"] else None,
                 "ambiguous_only_windows": c["ambiguous_only"],
+                "skipped_boundary_windows": c["skipped_boundary"],
                 "excluded_lead_in_s": round(c["lead_in_s"], 1),
                 "unused_tail_s": round(c["tail_s"], 1),
             }
@@ -336,6 +397,7 @@ def main() -> None:
     }
     summary["checks"] = checks
     summary["excluded_psg_records"] = skipped_psg
+    summary["apnea_ecg_multimodal_records"] = [r["record_id"] for r in apnea]
 
     (OUT_WIN / "window_summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
     print(json.dumps(summary, indent=2))

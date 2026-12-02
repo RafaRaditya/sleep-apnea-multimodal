@@ -30,9 +30,19 @@ import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
 WIN = ROOT / "artifacts" / "windows"
-ARMS = ["baseline", "no_clip", "clip_per_record", "norm_per_record", "no_filter"]
-MODELS = ["proposed", "resp_only"]
+DEFAULT_ARMS = ["baseline", "no_clip", "clip_per_record", "norm_per_record", "no_norm", "no_filter"]
+DEFAULT_MODELS = ["proposed", "simple_fusion", "ecg_only", "resp_only"]
 SEEDS = [42, 1337, 2024]
+
+
+def parse_run_name(name: str, known_models: list[str]) -> tuple[str, str, int]:
+    arm_model, seed_s = name.rsplit("_seed", 1)
+    for m in sorted(known_models, key=len, reverse=True):
+        suffix = f"_{m}"
+        if arm_model.endswith(suffix):
+            return arm_model[:-len(suffix)], m, int(seed_s)
+    arm, model = arm_model.rsplit("_", 1)
+    return arm, model, int(seed_s)
 
 
 def main() -> None:
@@ -49,25 +59,27 @@ def main() -> None:
     if not runs.is_dir():
         raise SystemExit(f"no runs/ directory in {out}")
 
-    # A smoke run is a one-epoch capped check, not a result. The notebook writes it to
-    # artifacts/ablation/smoke, so finding one here or beside this folder means the
-    # downloaded directory was mixed with the smoke output.
+    run_meta = (json.loads((out / "ablation_run.json").read_text(encoding="utf-8"))
+                if (out / "ablation_run.json").exists() else {})
+    arms = run_meta.get("arms", DEFAULT_ARMS)
+    models = run_meta.get("models", DEFAULT_MODELS)
+    seeds = run_meta.get("seeds", SEEDS)
+
     stray_dirs = [p for p in out.iterdir() if p.is_dir() and p.name != "runs"]
     stray_dirs += [p for p in out.parent.iterdir() if p.is_dir() and p.name == "smoke"]
 
     manifest = pd.read_csv(WIN / f"windows_{args.duration}s.csv", low_memory=False)
     expected_windows = {s: int(((manifest.seed == s) & (manifest.split == "train")).sum())
-                        for s in SEEDS}
+                        for s in seeds}
 
     problems: list[str] = []
     found = sorted(p.name for p in runs.iterdir() if p.is_dir())
-    expected = {f"{a}_{m}_seed{s}" for a in ARMS for m in MODELS for s in SEEDS}
+    expected = {f"{a}_{m}_seed{s}" for a in arms for m in models for s in seeds}
 
     print(f"=== Experiment {args.duration}s ablation artefact check ===")
     print(f"directory: {out.relative_to(ROOT) if out.is_relative_to(ROOT) else out}")
     print(f"run directories: {len(found)} (expected {len(expected)})\n")
 
-    # 1. extra or missing directories
     extra = sorted(set(found) - expected)
     missing = sorted(expected - set(found))
     if extra:
@@ -77,16 +89,14 @@ def main() -> None:
     for p in stray_dirs:
         problems.append(f"smoke output present and must not be treated as a result: {p}")
 
-    # 2 and 3. per-run facts
     rows = []
     for name in found:
         metrics = list((runs / name).glob("metrics_*.json"))
         if not metrics:
             continue
         d = json.loads(metrics[0].read_text(encoding="utf-8"))
-        arm_model, seed_s = name.rsplit("_seed", 1)
-        arm, model = arm_model.rsplit("_", 1)
-        rows.append({"run": name, "arm": arm, "model": model, "seed": int(seed_s),
+        arm, model, seed_i = parse_run_name(name, DEFAULT_MODELS)
+        rows.append({"run": name, "arm": arm, "model": model, "seed": seed_i,
                      "train_windows": d.get("train_windows"),
                      "train_subjects": d.get("train_subjects"),
                      "best_epoch": d.get("best_epoch"),

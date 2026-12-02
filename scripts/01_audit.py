@@ -223,17 +223,20 @@ def slpdb_audit() -> tuple[list[dict], dict]:
         annotated_s = len(epochs) * epoch_seconds
         frac = apnea_epochs * epoch_seconds / annotated_s if annotated_s else None
 
+        has_event_ann = rec_id not in ("slp41", "slp45")
+        is_eligible = bool(ecg_ch and has_airflow and has_event_ann) and rec_id not in EXCLUDED_RECORDS
         stats["records"] += 1
-        if ecg_ch and has_airflow:
+        if is_eligible:
             stats["eligible"] += 1
         else:
             stats["excluded_records"].append(rec_id)
         stats["durations_h"].append(dur / 3600)
-        if frac is not None:
+        if frac is not None and has_event_ann:
             stats["positive_fraction"].append(frac)
         stats["anno_epochs"] += len(ann.sample)
-        stats["apnea_epochs"] += apnea_epochs
-        stats["total_epochs"] += len(epochs)
+        if has_event_ann:
+            stats["apnea_epochs"] += apnea_epochs
+            stats["total_epochs"] += len(epochs)
         stats["signal_epochs"] += int(dur // epoch_seconds)
         stats["unannotated_tail_s"].append(dur - len(ann.sample) * epoch_seconds)
 
@@ -244,14 +247,15 @@ def slpdb_audit() -> tuple[list[dict], dict]:
             "sampling_rate_ecg": fs if ecg_ch else None,
             "sampling_rate_resp": fs if resp_ch else None,
             "duration_s": round(dur, 1), "time_offset_s": 0,
-            "annotation_type": "30s epoch: sleep stage + event indicators (H/OA/X/CA/L/A...)",
+            "annotation_type": "30s epoch: sleep stage + event indicators (H/OA/X/CA/L/A...)"
+                               if has_event_ann else "30s epoch: sleep stage only (no apnea tokens)",
             "annotation_resolution": "30s epoch, no onset/duration",
-            "annotation_available": True,
-            "annotated_duration_s": annotated_s,
-            "positive_fraction": round(frac, 4) if frac is not None else None,
-            "eligible": bool(ecg_ch and has_airflow) and rec_id not in EXCLUDED_RECORDS,
+            "annotation_available": has_event_ann,
+            "annotated_duration_s": annotated_s if has_event_ann else 0,
+            "positive_fraction": round(frac, 4) if (frac is not None and has_event_ann) else None,
+            "eligible": is_eligible,
             "exclusion_reason": EXCLUDED_RECORDS.get(rec_id)
-            or ("" if (ecg_ch and has_airflow)
+            or ("" if is_eligible
                 else ("no airflow channel (effort only) under strict airflow policy"
                       if ecg_ch else "missing ECG channel")),
         })
@@ -259,20 +263,54 @@ def slpdb_audit() -> tuple[list[dict], dict]:
     return rows, stats
 
 
+def parse_apnea_ecg_demographics(apn_dir: Path) -> tuple[dict[str, str], dict[str, float]]:
+    """Map the 70 Apnea-ECG records to unique patient IDs and AHI from additional-information.txt."""
+    info_path = apn_dir / "additional-information.txt"
+    demos: dict[tuple, list[str]] = {}
+    ahi_by_rec: dict[str, float] = {}
+    for line in info_path.read_text(encoding="utf-8", errors="ignore").splitlines():
+        parts = line.split()
+        if parts and re.fullmatch(r"[abcx]\d{2}", parts[0]):
+            rec, _len, _non, _apn, _hrs, _ai, _hi, ahi, age, sex, ht, wt = parts[:12]
+            key = (sex, int(age), int(ht), int(wt))
+            demos.setdefault(key, []).append(rec)
+            ahi_by_rec[rec] = float(ahi)
+    rec_to_subj = {}
+    for idx, (_key, recs) in enumerate(sorted(demos.items()), 1):
+        sid = f"apn_p{idx:02d}"
+        for r in recs:
+            rec_to_subj[r] = sid
+    return rec_to_subj, ahi_by_rec
+
+
 def apnea_ecg_audit() -> tuple[list[dict], dict]:
     rows = []
-    stats = {"records": 0, "durations_h": [], "positive_fraction": [],
+    apn_dir = DATA / "apnea-ecg" / "DESTINATION"
+    listed = set((apn_dir / "RECORDS").read_text().split())
+    rec_to_subj, _ahi = parse_apnea_ecg_demographics(apn_dir)
+    stats = {"records": 0, "unique_subjects": len(set(rec_to_subj.values())),
+             "durations_h": [], "positive_fraction": [],
              "classes": collections.Counter(), "groups": collections.Counter(),
-             "unannotated_tail_s": [], "derived_records": 0}
+             "unannotated_tail_s": [], "companion_resp_records": 0, "eligible_multimodal": 0}
 
-    for rec_id in (DATA / "apnea-ecg" / "DESTINATION" / "RECORDS").read_text().split():
+    for rec_id in sorted(listed):
         if re.fullmatch(r"[abc]\d{2}(r|er)", rec_id):
-            stats["derived_records"] += 1
             continue
-        record = wfdb.rdheader(str(DATA / "apnea-ecg" / "DESTINATION" / rec_id))
+        record = wfdb.rdheader(str(apn_dir / rec_id))
         fs = record.fs
         dur = record.sig_len / fs
-        ann = wfdb.rdann(str(DATA / "apnea-ecg" / "DESTINATION" / rec_id), "apn")
+        resp_rec_id = f"{rec_id}r"
+        has_resp = resp_rec_id in listed
+        resp_ch, resp_type, fs_resp = None, None, None
+        if has_resp:
+            rh = wfdb.rdheader(str(apn_dir / resp_rec_id))
+            if "Resp N" in rh.sig_name:
+                resp_ch = "Resp N"
+                resp_type = "airflow (oronasal, companion *r record)"
+                fs_resp = rh.fs
+                stats["companion_resp_records"] += 1
+
+        ann = wfdb.rdann(str(apn_dir / rec_id), "apn")
         counts = collections.Counter(ann.symbol)
         stats["classes"].update(counts)
         minute = 60
@@ -285,18 +323,24 @@ def apnea_ecg_audit() -> tuple[list[dict], dict]:
             stats["positive_fraction"].append(positive)
         stats["unannotated_tail_s"].append(dur - len(ann.symbol) * minute)
 
+        is_eligible = bool(resp_ch == "Resp N") and rec_id not in EXCLUDED_RECORDS
+        if is_eligible:
+            stats["eligible_multimodal"] += 1
+        subj_id = rec_to_subj.get(rec_id, f"apn_{rec_id}")
+
         rows.append({
             "dataset": "Apnea-ECG", "dataset_version": "1.0.0", "record_id": rec_id,
-            "subject_id": rec_id, "ecg_channel": record.sig_name[0],
-            "resp_channel": None, "resp_type": None,
-            "sampling_rate_ecg": fs, "sampling_rate_resp": None,
+            "subject_id": subj_id, "ecg_channel": record.sig_name[0],
+            "resp_channel": resp_ch, "resp_type": resp_type,
+            "sampling_rate_ecg": fs, "sampling_rate_resp": fs_resp,
             "duration_s": round(dur, 1), "time_offset_s": 0,
             "annotation_type": "per-minute apnea label (A/N)",
             "annotation_resolution": "60s minute", "annotation_available": True,
             "annotated_duration_s": len(ann.symbol) * minute,
             "positive_fraction": round(positive, 4) if positive is not None else None,
-            "eligible": False,
-            "exclusion_reason": "no respiratory channel; ECG-only database",
+            "eligible": is_eligible,
+            "exclusion_reason": EXCLUDED_RECORDS.get(rec_id)
+            or ("" if is_eligible else "no companion respiratory (*r) recording; ECG-only"),
         })
     return rows, stats
 
@@ -334,6 +378,7 @@ def main() -> None:
     summary = {
         "UCDDB": {
             "records": ucddb_stats["records"],
+            "eligible_records": sum(1 for r in ucddb_rows if r["eligible"]),
             "total_hours": round(sum(ucddb_stats["durations_h"]), 1),
             "duration_h_mean_sd": mean_sd(ucddb_stats["durations_h"]),
             "event_positive_fraction_mean": round(
@@ -370,6 +415,9 @@ def main() -> None:
         },
         "Apnea-ECG": {
             "records": apnea_stats["records"],
+            "unique_demographic_subjects": apnea_stats["unique_subjects"],
+            "companion_respiratory_records": apnea_stats["companion_resp_records"],
+            "eligible_multimodal_records": apnea_stats["eligible_multimodal"],
             "total_hours": round(sum(apnea_stats["durations_h"]), 1),
             "duration_h_mean_sd": mean_sd(apnea_stats["durations_h"]),
             "minute_positive_fraction_mean": round(
@@ -378,7 +426,6 @@ def main() -> None:
                 apnea_stats["classes"].get("A", 0) / sum(apnea_stats["classes"].values()), 4),
             "label_counts": dict(apnea_stats["classes"]),
             "record_groups": dict(apnea_stats["groups"]),
-            "derived_records_excluded": apnea_stats["derived_records"],
         },
         "eligible_manifest_rows": sum(1 for r in rows if r["eligible"]),
     }

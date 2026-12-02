@@ -47,7 +47,7 @@ class PatchEmbedding(nn.Module):
 
 
 class BranchEncoder(nn.Module):
-    """Patch + positional embedding + M pre-norm Transformer layers."""
+    """Patch + positional embedding + M Transformer encoder layers."""
 
     def __init__(self, patch_seconds: float, fs: int, duration_s: int, arch: dict):
         super().__init__()
@@ -58,9 +58,10 @@ class BranchEncoder(nn.Module):
         if n_samples % patch_samples:
             raise ValueError(
                 f"{duration_s}s at {fs} Hz gives {n_samples} samples, not divisible by "
-                f"patch of {patch_samples} samples; padding/truncation policy is TBD")
+                f"patch of {patch_samples} samples")
         self.patch_samples = patch_samples
         self.n_tokens = n_samples // patch_samples
+        self.norm_first = bool(arch.get("norm_first", False))
         self.embed = PatchEmbedding(patch_samples, arch["d_model"], arch["dropout"])
         self.pos = nn.Parameter(torch.zeros(1, self.n_tokens, arch["d_model"]))
         nn.init.normal_(self.pos, std=0.02)
@@ -71,11 +72,12 @@ class BranchEncoder(nn.Module):
             dropout=arch["dropout"],
             activation="gelu",
             batch_first=True,
-            norm_first=arch["norm_first"],
+            norm_first=self.norm_first,
         )
         self.encoder = nn.TransformerEncoder(layer, num_layers=arch["n_layers"],
                                              enable_nested_tensor=False)
-        self.norm = nn.LayerNorm(arch["d_model"])
+        # Post-LN layers already end with LayerNorm; only Pre-LN needs a final norm.
+        self.norm = nn.LayerNorm(arch["d_model"]) if self.norm_first else nn.Identity()
 
     def _positional(self, n_tokens: int, ref: torch.Tensor) -> torch.Tensor:
         if n_tokens != self.n_tokens:
@@ -91,10 +93,11 @@ class BranchEncoder(nn.Module):
 
 
 class CrossAttentionBlock(nn.Module):
-    """One direction of cross-attention with residual, layer norm, and FFN."""
+    """One direction of cross-attention with residual, LayerNorm, and FFN (Sec. 3.4.6)."""
 
     def __init__(self, arch: dict):
         super().__init__()
+        self.norm_first = bool(arch.get("norm_first", False))
         self.attn = nn.MultiheadAttention(
             arch["d_model"], arch["n_heads"], dropout=arch["attn_dropout"],
             batch_first=True)
@@ -106,14 +109,18 @@ class CrossAttentionBlock(nn.Module):
         self.drop = nn.Dropout(arch["dropout"])
 
     def forward(self, query: torch.Tensor, context: torch.Tensor) -> torch.Tensor:
-        h = self.norm1(query)
-        attn_out, _ = self.attn(h, context, context, need_weights=False)
-        x = query + self.drop(attn_out)
-        return x + self.drop(self.ffn(self.norm2(x)))
+        if self.norm_first:
+            attn_out, _ = self.attn(self.norm1(query), context, context, need_weights=False)
+            x = query + self.drop(attn_out)
+            return x + self.drop(self.ffn(self.norm2(x)))
+        # Post-LN formulation in Sec. 3.4.6: LN(Q + Drop(CrossAttn(Q, K, V))) -> LN(H + Drop(FFN(H)))
+        attn_out, _ = self.attn(query, context, context, need_weights=False)
+        h = self.norm1(query + self.drop(attn_out))
+        return self.norm2(h + self.drop(self.ffn(h)))
 
 
 class FusionHead(nn.Module):
-    """Dropout + hidden FC + nonlinearity + 2-class output."""
+    """Dropout + hidden FC + nonlinearity + 2-class output (Sec. 3.4.7)."""
 
     def __init__(self, in_dim: int, arch: dict):
         super().__init__()
@@ -129,11 +136,25 @@ class FusionHead(nn.Module):
         return self.net(x)
 
 
+def apply_modality_dropout(pe: torch.Tensor, pr: torch.Tensor, p: float,
+                           training: bool) -> tuple[torch.Tensor, torch.Tensor]:
+    """Randomly drop one pooled branch vector per sample during training (Sec. 3.4.6)."""
+    if not training or p <= 0.0:
+        return pe, pr
+    u = torch.rand(pe.shape[0], 1, device=pe.device, dtype=pe.dtype)
+    drop_e = u < (0.5 * p)
+    drop_r = (u >= (0.5 * p)) & (u < p)
+    pe_out = torch.where(drop_e, torch.zeros_like(pe), torch.where(drop_r, pe * 2.0, pe))
+    pr_out = torch.where(drop_r, torch.zeros_like(pr), torch.where(drop_e, pr * 2.0, pr))
+    return pe_out, pr_out
+
+
 class ProposedModel(nn.Module):
     def __init__(self, arch: dict = ARCH, duration_s: int = 10,
                  patch_seconds: float | None = None):
         super().__init__()
         patch_seconds = patch_seconds or arch["patch_seconds"]
+        self.modality_dropout = float(arch.get("modality_dropout", 0.0))
         self.ecg = BranchEncoder(patch_seconds, ECG_FS, duration_s, arch)
         self.resp = BranchEncoder(patch_seconds, RESP_FS, duration_s, arch)
         self.ecg_from_resp = CrossAttentionBlock(arch)
@@ -145,8 +166,9 @@ class ProposedModel(nn.Module):
         hr = self.resp(resp)
         fe = self.ecg_from_resp(he, hr)
         fr = self.resp_from_ecg(hr, he)
-        z = torch.cat([fe.mean(dim=1), fr.mean(dim=1)], dim=1)
-        return self.head(z)
+        pe, pr = apply_modality_dropout(
+            fe.mean(dim=1), fr.mean(dim=1), self.modality_dropout, self.training)
+        return self.head(torch.cat([pe, pr], dim=1))
 
 
 class SingleModalModel(nn.Module):
@@ -175,13 +197,16 @@ class SimpleFusionModel(nn.Module):
                  patch_seconds: float | None = None):
         super().__init__()
         patch_seconds = patch_seconds or arch["patch_seconds"]
+        self.modality_dropout = float(arch.get("modality_dropout", 0.0))
         self.ecg = BranchEncoder(patch_seconds, ECG_FS, duration_s, arch)
         self.resp = BranchEncoder(patch_seconds, RESP_FS, duration_s, arch)
         self.head = FusionHead(2 * arch["d_model"], arch)
 
     def forward(self, ecg: torch.Tensor, resp: torch.Tensor) -> torch.Tensor:
-        z = torch.cat([self.ecg(ecg).mean(dim=1), self.resp(resp).mean(dim=1)], dim=1)
-        return self.head(z)
+        pe, pr = apply_modality_dropout(
+            self.ecg(ecg).mean(dim=1), self.resp(resp).mean(dim=1),
+            self.modality_dropout, self.training)
+        return self.head(torch.cat([pe, pr], dim=1))
 
 
 def build(name: str, duration_s: int = 10, arch: dict = ARCH) -> nn.Module:
@@ -203,7 +228,7 @@ def n_params(model: nn.Module) -> int:
 
 def _benchmark(name: str, duration: int, batch: int = 32, steps: int = 3) -> dict:
     torch.manual_seed(0)
-    model = build(name)
+    model = build(name, duration)
     optimizer = torch.optim.AdamW(model.parameters(), lr=1e-3)
     criterion = nn.CrossEntropyLoss()
     ecg = torch.randn(batch, 1, duration * ECG_FS)
@@ -220,7 +245,7 @@ def _benchmark(name: str, duration: int, batch: int = 32, steps: int = 3) -> dic
     dt = (time.perf_counter() - t0) / steps
     return {
         "model": name, "duration_s": duration, "params": n_params(model),
-        "tokens_per_branch": duration // 2 if duration % 2 == 0 else None,
+        "tokens_per_branch": int(round(duration / ARCH["patch_seconds"])),
         "sec_per_step_batch32": round(dt, 4),
         "windows_per_sec": round(batch / dt, 1),
         "loss": round(float(loss.detach()), 4), "grad_norm": round(grad_norm, 2),

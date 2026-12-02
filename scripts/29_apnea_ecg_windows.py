@@ -60,66 +60,80 @@ DURATIONS = split_mod.DURATIONS
 TRAIN_STRIDE_FRACTION = split_mod.TRAIN_STRIDE_FRACTION
 
 
-def severity_from_minutes(record_meta: pd.DataFrame) -> dict[str, float]:
-    """Positive-minute fraction per record, used only for stratified splitting."""
-    return {r.record_id: float(r.positive_minutes) / max(int(r.labelled_minutes), 1)
-            for r in record_meta.itertuples()}
+def severity_from_meta(record_meta: pd.DataFrame) -> dict[str, float]:
+    """Mean AHI per unique demographic patient from additional-information.txt."""
+    if "ahi" in record_meta.columns:
+        return record_meta.groupby("subject_id")["ahi"].mean().astype(float).to_dict()
+    by_subj: dict[str, list[float]] = collections.defaultdict(list)
+    for r in record_meta.itertuples():
+        by_subj[r.subject_id].append(float(r.positive_minutes) / max(int(r.labelled_minutes), 1))
+    return {s: float(np.mean(v)) for s, v in by_subj.items()}
 
 
 def build_windows(record_id: str, labels: np.ndarray, duration: int,
-                  train_stride_s: float) -> list[dict]:
-    """Windows inside the annotated range, labelled by the minute they start in."""
+                  stride_s: float) -> list[dict]:
+    """Windows strictly inside a single annotated minute, inheriting its A/N label."""
     fs = int(round(ECG_FS))
-    width = int(round(duration * fs))
     n_samples = int(len(np.load(SIG / f"{record_id}_ecg100.npy", mmap_mode="r")))
     annotated_end_s = len(labels) * MINUTE_S
     usable_end_s = min(annotated_end_s, n_samples / fs)
 
     rows = []
-    minute_idx = 0
     start = 0.0
     while start + duration <= usable_end_s + 1e-9:
-        m = int(start // MINUTE_S)
-        if m >= len(labels) or labels[m] < 0:
-            start += 1.0
+        end = start + duration
+        m_start = int(start // MINUTE_S)
+        m_end = int((end - 1e-9) // MINUTE_S)
+        if m_start != m_end or m_start >= len(labels) or labels[m_start] < 0:
+            start += stride_s
             continue
         rows.append({"record_id": record_id, "window_start_s": round(start, 1),
-                     "window_end_s": round(start + duration, 1),
-                     "label": int(labels[m]), "minute_index": m})
-        start += train_stride_s
+                     "window_end_s": round(end, 1),
+                     "label": int(labels[m_start]), "minute_index": m_start})
+        start += stride_s
     return rows
 
 
 def main() -> None:
     records_meta = pd.read_csv(META / "records.csv")
-    severity = severity_from_minutes(records_meta)
+    severity = severity_from_meta(records_meta)
+    subjects = sorted(records_meta.subject_id.unique())
+    rec_to_subj = dict(zip(records_meta.record_id, records_meta.subject_id))
     records = records_meta.record_id.tolist()
 
     OUT.mkdir(parents=True, exist_ok=True)
     split_rows = []
     assignments: dict[tuple[int, str], str] = {}
     for seed in SEEDS:
-        assign = stratified_split(records, severity, seed)
-        for rec, split in sorted(assign.items()):
-            assignments[(seed, rec)] = split
-            split_rows.append({"seed": seed, "dataset": "Apnea-ECG", "subject_id": rec,
-                               "split": split, "severity": round(severity[rec], 4),
-                               "clinical_group": rec[0]})
+        assign = stratified_split(subjects, severity, seed)
+        for subj, split in sorted(assign.items()):
+            assignments[(seed, subj)] = split
+            subj_recs = sorted(records_meta.loc[records_meta.subject_id == subj, "record_id"])
+            groups = "".join(sorted({r[0] for r in subj_recs}))
+            split_rows.append({"seed": seed, "dataset": "Apnea-ECG", "subject_id": subj,
+                               "split": split, "n_records": len(subj_recs),
+                               "records": ";".join(subj_recs),
+                               "severity": round(severity[subj], 4),
+                               "clinical_group": groups})
 
     split_df = pd.DataFrame(split_rows)
     split_df.to_csv(OUT / "split_manifest.csv", index=False)
 
     summary = {"stage": "7f-2", "seeds": list(SEEDS), "durations_s": list(DURATIONS),
+               "unique_subjects": len(subjects), "total_records": len(records),
                "split": {}, "windows": {}, "notes": {
-                   "label_source": "per-minute A/N annotation; the window inherits the label "
-                                   "of the minute it starts in",
-                   "severity": "positive-minute fraction; Apnea-ECG ships no AHI",
-                   "separation": "kept out of artifacts/windows/ so it cannot enter a "
-                                 "multimodal or combined run"}}
+                   "label_source": "per-minute A/N annotation; window must lie strictly inside "
+                                   "one annotated minute and inherits its label",
+                   "severity": "mean patient AHI from additional-information.txt",
+                   "subject_grouping": "32 unique patients grouped by (sex, age, height, weight)",
+                   "separation": "kept out of artifacts/windows/ so the 62 ECG-only records "
+                                 "cannot enter a multimodal run"}}
 
-    print("=== clinical group composition per split (seed 42) ===")
-    g = split_df[split_df.seed == 42].groupby(["split", "clinical_group"]).size().unstack(
-        fill_value=0)
+    print("=== clinical group composition per split (seed 42, by record) ===")
+    rec_split42 = pd.DataFrame([
+        {"split": assignments[(42, rec_to_subj[r])], "clinical_group": r[0]} for r in records
+    ])
+    g = rec_split42.groupby(["split", "clinical_group"]).size().unstack(fill_value=0)
     print(g.to_string())
     summary["clinical_groups_seed42"] = {k: {kk: int(vv) for kk, vv in v.items()}
                                          for k, v in g.to_dict("index").items()}
@@ -129,29 +143,31 @@ def main() -> None:
         frames = []
         for seed in SEEDS:
             for rec in records:
-                split = assignments[(seed, rec)]
+                subj = rec_to_subj[rec]
+                split = assignments[(seed, subj)]
                 labels = np.load(SIG / f"{rec}_labels_apn.npy")
                 rows = build_windows(rec, labels, duration,
                                      train_stride if split == "train" else float(duration))
                 for r in rows:
                     r.update({"seed": seed, "dataset": "Apnea-ECG",
-                              "subject_id": rec, "split": split})
+                              "subject_id": subj, "split": split})
                 frames.append(pd.DataFrame(rows))
 
             df = pd.concat(frames[-len(records):], ignore_index=True)
             per = df.groupby("split").agg(windows=("label", "size"),
                                           subjects=("subject_id", "nunique"),
+                                          records=("record_id", "nunique"),
                                           positive=("label", "mean"))
             print(f"\n--- seed {seed}, {duration}s ---")
             print(per.round(4).to_string())
-            overlap = set(df[df.split == "train"].subject_id) & set(
-                df[df.split.isin(["val", "test"])].subject_id)
-            if overlap:
-                raise RuntimeError(f"seed {seed} {duration}s: subjects in two splits: "
-                                   f"{sorted(overlap)}")
+            for a, b in (("train", "val"), ("train", "test"), ("val", "test")):
+                overlap = set(df[df.split == a].subject_id) & set(df[df.split == b].subject_id)
+                if overlap:
+                    raise RuntimeError(f"seed {seed} {duration}s: subjects in {a} and {b}: "
+                                       f"{sorted(overlap)}")
             summary["split"][f"seed{seed}_{duration}s"] = {
                 k: {"windows": int(v.windows), "subjects": int(v.subjects),
-                    "positive_rate": round(float(v.positive), 4)}
+                    "records": int(v.records), "positive_rate": round(float(v.positive), 4)}
                 for k, v in per.iterrows()}
 
         full = pd.concat(frames, ignore_index=True)
@@ -163,6 +179,7 @@ def main() -> None:
             "rows": int(len(full)),
             "positive_rate": round(float(full.label.mean()), 4),
             "subjects": int(full.subject_id.nunique()),
+            "records": int(full.record_id.nunique()),
         }
         print(f"\nwrote {path} ({len(full):,} rows)")
 

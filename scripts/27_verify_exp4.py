@@ -28,22 +28,23 @@ import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
 WIN = ROOT / "artifacts" / "windows"
-DATASETS = ("UCDDB", "MIT-BIH_PSG")
+DATASETS = ("UCDDB", "MIT-BIH_PSG", "Apnea-ECG")
+SHORT_TAG = {"UCDDB": "UCDDB", "MIT-BIH_PSG": "PSG", "Apnea-ECG": "APN"}
 MODELS = ("proposed", "simple_fusion", "ecg_only", "resp_only")
 CONFIGS = ("single", "combined", "lodo")
 SEEDS = (42, 1337, 2024)
 
 
 def expected_cohort(config: str, target: str, m: pd.DataFrame, seed: int,
-                    duration: int) -> tuple[int, set]:
+                    all_datasets: tuple[str, ...]) -> tuple[int, set]:
     base = m[(m.seed == seed) & (m.split == "train")]
     if config == "single":
         sub, ds = base[base.dataset == target], {target}
     elif config == "combined":
-        sub, ds = base, set(DATASETS)
+        sub, ds = base[base.dataset.isin(all_datasets)], set(all_datasets)
     elif config == "lodo":
-        other = next(d for d in DATASETS if d != target)
-        sub, ds = base[base.dataset == other], {other}
+        others = set(all_datasets) - {target}
+        sub, ds = base[base.dataset.isin(others)], others
     else:
         raise ValueError(config)
     return int(sub.subject_id.nunique()), ds
@@ -61,10 +62,17 @@ def main() -> None:
     if not runs.is_dir():
         raise SystemExit(f"no runs/ directory in {out}")
 
+    run_meta = (json.loads((out / "exp4_run.json").read_text(encoding="utf-8"))
+                if (out / "exp4_run.json").exists() else {})
+    targets = tuple(run_meta.get("targets", DATASETS))
+    configs = tuple(run_meta.get("configs", CONFIGS))
+    models = tuple(run_meta.get("models", MODELS))
+    seeds = tuple(run_meta.get("seeds", SEEDS))
+
     manifest = pd.read_csv(WIN / f"windows_{args.duration}s.csv", low_memory=False)
     found = sorted(p.name for p in runs.iterdir() if p.is_dir())
-    expected = {f"{cfg}_{tgt}_{model}_seed{seed}".replace("MIT-BIH_PSG", "PSG")
-                for tgt in DATASETS for cfg in CONFIGS for model in MODELS for seed in SEEDS}
+    expected = {f"{cfg}_{SHORT_TAG[tgt]}_{model}_seed{seed}"
+                for tgt in targets for cfg in configs for model in models for seed in seeds}
 
     problems: list[str] = []
     stray = [p.name for p in out.iterdir() if p.is_dir() and p.name != "runs"]
@@ -98,32 +106,33 @@ def main() -> None:
         raise SystemExit("no exp4_*.json found")
 
     df = pd.DataFrame(rows)
-    df["target_short"] = df.target.replace({"MIT-BIH_PSG": "PSG"})
+    df["target_short"] = df.target.replace(SHORT_TAG)
 
-    # 2 and 3: cohort matches the manifest, and nothing scored was trained on.
     for _, r in df.iterrows():
-        n_exp, ds_exp = expected_cohort(r.config, r.target, manifest, int(r.seed),
-                                        args.duration)
+        n_exp, ds_exp = expected_cohort(r.config, r.target, manifest, int(r.seed), DATASETS)
         if int(r.train_subjects) != n_exp:
             problems.append(f"{r.run}: train_subjects={r.train_subjects} expected {n_exp}")
         if set(str(r.train_datasets).split("+")) != ds_exp:
             problems.append(f"{r.run}: train_datasets={r.train_datasets} expected {ds_exp}")
+        if r.config == "lodo" and r.get("eval_norm") == "frozen":
+            problems.append(f"{r.run}: LODO used target-cohort frozen norm stats (leakage)")
 
-        base = manifest[(manifest.seed == r.seed) & (manifest.dataset == r.target)]
+        seed_rows = manifest[manifest.seed == r.seed]
         train_ds = str(r.train_datasets).split("+")
-        # Must filter to split == "train": the cohort is the TRAINING rows of those datasets,
-        # not every row. Without this the target's own test subjects look like training rows.
-        train = set(base[(base.split == "train")
-                         & base.dataset.isin(train_ds)].subject_id)
+        train = set(seed_rows[(seed_rows.split == "train")
+                              & seed_rows.dataset.isin(train_ds)].subject_id)
+        tgt_rows = seed_rows[seed_rows.dataset == r.target]
         scored = ["val", "test"] if r.config == "single" else ["test"]
-        # LODO validation comes from the training dataset, so it cannot overlap the target.
         for split in scored:
-            overlap = train & set(base[base.split == split].subject_id)
+            overlap = train & set(tgt_rows[tgt_rows.split == split].subject_id)
             if overlap:
                 problems.append(f"{r.run}: {len(overlap)} {split} subjects in training: "
                                 f"{sorted(overlap)[:4]}")
+        if r.config == "lodo":
+            overlap_all = train & set(tgt_rows.subject_id)
+            if overlap_all:
+                problems.append(f"{r.run}: LODO trained on target subjects {sorted(overlap_all)[:4]}")
 
-    # 4: provenance
     no_prov = df[~df.has_weights_sha256]
     if len(no_prov):
         problems.append(f"{len(no_prov)} runs lack weights_sha256 (old code?): "

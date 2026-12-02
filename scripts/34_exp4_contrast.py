@@ -20,6 +20,7 @@ Run:    python scripts/34_exp4_contrast.py
 
 from __future__ import annotations
 
+import argparse
 import json
 from pathlib import Path
 
@@ -28,7 +29,6 @@ import pandas as pd
 from sklearn.metrics import roc_auc_score
 
 ROOT = Path(__file__).resolve().parents[1]
-OUT = ROOT / "artifacts" / "exp4" / "seed42-1337-2024_30s"
 
 
 def per_subject(frame: pd.DataFrame) -> float:
@@ -38,23 +38,19 @@ def per_subject(frame: pd.DataFrame) -> float:
 
 
 def main() -> None:
-    frozen = pd.read_csv(OUT / "exp4_frozen_metrics_pooled_vs_subject.csv")
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--duration", type=int, default=30)
+    ap.add_argument("--dir", default=None)
+    args = ap.parse_args()
+
+    out_dir = (Path(args.dir) if args.dir
+               else ROOT / "artifacts" / "exp4" / f"seed42-1337-2024_{args.duration}s")
     rows = []
-
-    # single and lodo(frozen) already carry both metrics
-    for _, r in frozen.iterrows():
-        cfg = "single" if r.trained_on == "single" else "lodo"
-        rows.append(dict(target=r.target, model=r.model, seed=int(r.seed), config=cfg,
-                         pooled=float(r.pooled), subj=float(r.subj)))
-
-    # combined: delivered predictions, per-subject computed here
-    for d in sorted(p for p in (OUT / "runs").iterdir() if p.is_dir()):
+    for d in sorted(p for p in (out_dir / "runs").iterdir() if p.is_dir()):
         e = json.loads(next(d.glob("exp4_*.json")).read_text(encoding="utf-8"))
-        if e["config"] != "combined":
-            continue
         p = pd.read_csv(next(d.glob("test_predictions_*.csv")))
         rows.append(dict(target=e["target"], model=e["model"], seed=int(e["seed"]),
-                         config="combined", pooled=float(e["test_roc_auc"]),
+                         config=e["config"], pooled=float(e["test_roc_auc"]),
                          subj=per_subject(p)))
 
     df = pd.DataFrame(rows)
@@ -66,18 +62,18 @@ def main() -> None:
     for metric in ("pooled", "subj"):
         for cfg in ("combined", "lodo"):
             wide[f"{metric}_{cfg}-single"] = (wide[f"{metric}_{cfg}"]
-                                             - wide[f"{metric}_single"]).round(4)
+                                              - wide[f"{metric}_single"]).round(4)
 
     cols = ["target", "model", "seed"]
     for metric in ("pooled", "subj"):
         cols += [f"{metric}_single", f"{metric}_combined", f"{metric}_lodo",
                  f"{metric}_combined-single", f"{metric}_lodo-single"]
     out = wide[cols].round(4).sort_values(["target", "model", "seed"])
-    out.to_csv(OUT / "exp4_contrast_summary.csv", index=False)
+    out.to_csv(out_dir / "exp4_contrast_summary.csv", index=False)
 
     print(out.to_string(index=False))
-    print(f"\nwrote {OUT / 'exp4_contrast_summary.csv'}  ({len(out)} rows)")
-    print("\nseed-level means, 4 models averaged within seed (n=3 per target):")
+    print(f"\nwrote {out_dir / 'exp4_contrast_summary.csv'}  ({len(out)} rows)")
+    print("\nseed-level means, 4 models averaged within seed:")
     for metric in ("pooled", "subj"):
         s = out.groupby(["target", "seed"])[
             [f"{metric}_combined-single", f"{metric}_lodo-single"]].mean()

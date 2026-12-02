@@ -149,8 +149,8 @@ def run_arm(arm: str, model_name: str, seed: int, duration: int, manifest: pd.Da
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--seeds", default="42")
-    ap.add_argument("--models", default="proposed,resp_only")
+    ap.add_argument("--seeds", default="42,1337,2024")
+    ap.add_argument("--models", default="proposed,simple_fusion,ecg_only,resp_only")
     ap.add_argument("--arms", default=",".join(abl.ARM_NAMES))
     ap.add_argument("--duration", type=int, default=30)
     ap.add_argument("--device", default="auto")
@@ -187,8 +187,11 @@ def main() -> None:
     for seed in seeds:
         TRAIN_CFG["seed"] = seed
         TRAIN_CFG["duration_s"] = args.duration
-        norm = dataset_mod.load_norm(seed, args.duration)
+        norm_main = dataset_mod.load_norm(seed, args.duration)
+        norm_unfilt = (dataset_mod.load_norm_unfiltered(seed, args.duration)
+                       if any(abl.ARMS[a]["source"] == "unfiltered" for a in arms) else None)
         for arm in arms:
+            norm = norm_unfilt if abl.ARMS[arm]["source"] == "unfiltered" else norm_main
             for model_name in models:
                 t0 = time.perf_counter()
                 print(f"[seed {seed}] {arm} / {model_name} ...", flush=True)

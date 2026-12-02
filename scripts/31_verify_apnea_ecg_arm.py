@@ -131,6 +131,11 @@ def main() -> None:
                             f"recomputed")
         elif not st.get("n_values"):
             problems.append(f"norm stats seed {key} {dur} have no sample count")
+    cross = manifest[(manifest.window_start_s // 60).astype(int)
+                     != ((manifest.window_end_s - 1e-9) // 60).astype(int)]
+    if len(cross):
+        problems.append(f"manifest has {len(cross)} windows crossing a minute boundary")
+
     for seed in sorted(df.seed.unique()):
         sub = manifest[manifest.seed == seed]
         splits = {s: set(g.subject_id) for s, g in sub.groupby("split")}
@@ -140,14 +145,11 @@ def main() -> None:
                 problems.append(f"seed {seed}: {len(overlap)} subjects in {a} and {b}: "
                                 f"{sorted(overlap)[:4]}")
         expected_test = len(splits.get("test", set()))
-        # test_subjects lives in the arm's runs table, not in train_one's metrics file, so read
-        # it from there rather than assuming it is alongside weights_sha256.
         got = runs_df[(runs_df.seed == seed)].test_subjects.astype(int).unique()
         if len(got) and list(got) != [expected_test]:
             problems.append(f"seed {seed}: test_subjects {list(got)} != manifest "
                             f"{expected_test}")
 
-    # Print the result with its caveats attached.
     print("per-seed result:")
     cols = [c for c in ("run", "model", "seed", "val_roc_auc", "test_roc_auc", "test_f1",
                         "best_epoch", "epochs_run", "threshold") if c in runs_df]
@@ -165,11 +167,11 @@ def main() -> None:
         print("\nDo not quote this arm until these are fixed.")
         sys.exit(1)
 
-    print(f"PASS  {len(df)} runs, ecg_only only, splits isolated, provenance intact")
+    print(f"PASS  {len(df)} runs, ecg_only only, 32-patient splits isolated, provenance intact")
     print("\nCarry these caveats with any number from this arm:")
-    print("  - labels are per minute; a window inherits the label of the minute it starts in")
-    print("  - test is 10 subjects, so one record can carry the metric")
-    print("  - not comparable to the multimodal tables: different cohort, single channel")
+    print("  - labels are per minute; windows lie strictly inside a single minute")
+    print("  - test has 5 unique patients per seed (grouped across 70 records)")
+    print("  - supplementary single-channel benchmark; separate from the 44-subject multimodal cohort")
 
 
 if __name__ == "__main__":

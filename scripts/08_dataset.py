@@ -81,6 +81,12 @@ def load_norm(seed: int, duration: int) -> dict:
     return raw[str(seed)][f"{duration}s"]
 
 
+def load_norm_unfiltered(seed: int, duration: int) -> dict:
+    path = ROOT / "artifacts" / "normalization" / "norm_stats_unfiltered.json"
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    return raw[str(seed)][f"{duration}s"]
+
+
 def smoke(seed: int = 42, duration: int = 10, n: int = 512) -> None:
     path = WIN / f"windows_{duration}s.csv"
     manifest = pd.read_csv(path, low_memory=False)

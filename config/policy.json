@@ -1,17 +1,20 @@
 {
-  "version": "2026-11-18",
+  "version": "2026-11-30",
   "multimodal_policy": {
     "require_ecg": true,
     "require_airflow": true,
-    "description": "The proposed model requires both ECG and respiratory inputs (Section 3.4.2). A record is eligible only if it provides an airflow channel, per the strict airflow decision.",
+    "description": "The proposed model requires both ECG and respiratory airflow inputs (Section 3.4.2). Records must provide synchronous ECG, nasal/oronasal airflow, and valid respiratory/apnea annotations.",
     "datasets_considered": ["UCDDB", "MIT-BIH_PSG", "Apnea-ECG"],
-    "datasets_excluded_from_multimodal": {
-      "Apnea-ECG": "ECG-only: all 70 base records contain a single ECG channel at 100 Hz; no respiratory channel."
-    },
+    "multimodal_eligible_datasets": ["UCDDB", "MIT-BIH_PSG", "Apnea-ECG"],
     "psg_airflow_channel": "Resp (nasal)",
     "ucddb_airflow_channel": "Flow",
+    "apnea_ecg_airflow_channel": "Resp N",
+    "apnea_ecg_multimodal_records": ["a01", "a02", "a03", "a04", "b01", "c01", "c02", "c03"],
+    "apnea_ecg_note": "8 subjects (a01-a04, b01, c01-c03) have synchronous 100 Hz companion respiratory recordings (a01r-c03r) providing Resp N (nasal airflow). The remaining 62 base records are ECG-only and excluded from the multimodal path.",
     "excluded_records": {
-      "ucddb005": "Flow channel unusable: std 0.503 vs 4.2-6.0 in other UCDDB records, only 318 unique values, flat after initial transient. Excluded rather than substituted with an effort channel, preserving the strict airflow policy."
+      "ucddb005": "Flow channel unusable: std 0.503 vs 4.2-6.0 in other UCDDB records, only 318 unique values, flat after initial transient.",
+      "slp41": "Apnea annotations unavailable per slpdb.html footnote [2] (visual AHI=60, .st file contains sleep stages only with zero respiratory event tokens).",
+      "slp45": "Apnea annotations unavailable per slpdb.html footnote [2] (visual AHI=5, .st file contains sleep stages only with zero respiratory event tokens)."
     }
   },
   "preprocessing": {
@@ -28,10 +31,11 @@
       "detrend": "linear",
       "target_fs_hz": 25.0
     },
-    "status": "provisional"
+    "status": "finalized"
   },
   "labeling": {
     "positive_overlap_fraction": 0.5,
+    "per_minute_rule": "window must lie strictly inside a single annotated minute (start // 60 == (end - 1e-9) // 60) and inherits that minute's binary A/N label",
     "positive_types": ["apnea", "hypopnea"],
     "non_positive_types": ["POSSIBLE", "PB EVENT"],
     "training_stride_fraction": 0.5,

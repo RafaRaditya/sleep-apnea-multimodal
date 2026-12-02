@@ -141,11 +141,28 @@ def load_psg(rec_id: str):
     return ecg, fs, resp, fs, float(rec.sig_len / rec.fs), names[resp_i], "airflow(nasal)"
 
 
+def load_apnea_ecg_multimodal(rec_id: str):
+    apn_dir = DATA / "apnea-ecg" / "DESTINATION"
+    rec_e = wfdb.rdrecord(str(apn_dir / rec_id))
+    rec_r = wfdb.rdrecord(str(apn_dir / f"{rec_id}r"))
+    ecg_i = next(i for i, n in enumerate(rec_e.sig_name) if n.upper().startswith("ECG"))
+    resp_i = rec_r.sig_name.index("Resp N")
+    n_sync = min(rec_e.sig_len, rec_r.sig_len)
+    ecg = rec_e.p_signal[:n_sync, ecg_i].astype(np.float64)
+    resp = rec_r.p_signal[:n_sync, resp_i].astype(np.float64)
+    fs = float(rec_e.fs)
+    return ecg, fs, resp, float(rec_r.fs), n_sync / fs, "Resp N", "airflow(oronasal)"
+
+
 def process(rec_id: str, dataset: str) -> dict:
     if dataset == "UCDDB":
         ecg, fs_ecg, resp, fs_resp, duration, resp_name, resp_type = load_ucddb(rec_id)
-    else:
+    elif dataset == "MIT-BIH_PSG":
         ecg, fs_ecg, resp, fs_resp, duration, resp_name, resp_type = load_psg(rec_id)
+    elif dataset == "Apnea-ECG":
+        ecg, fs_ecg, resp, fs_resp, duration, resp_name, resp_type = load_apnea_ecg_multimodal(rec_id)
+    else:
+        raise ValueError(f"unknown dataset: {dataset}")
 
     ecg_raw_nan = int(np.isnan(ecg).sum() + np.isinf(ecg).sum())
     resp_raw_nan = int(np.isnan(resp).sum() + np.isinf(resp).sum())
@@ -158,8 +175,8 @@ def process(rec_id: str, dataset: str) -> dict:
         ecg_f = notch(ecg_f, fs_ecg, mains)
     resp_f = signal.detrend(lowpass(resp, fs_resp, RESP_LOWPASS))
 
-    ecg_r = resample(ecg_f, fs_ecg, ECG_FS)
-    resp_r = resample(resp_f, fs_resp, RESP_FS)
+    ecg_r = resample(ecg_f, fs_ecg, ECG_FS) if abs(fs_ecg - ECG_FS) > 1e-9 else ecg_f.copy()
+    resp_r = resample(resp_f, fs_resp, RESP_FS) if abs(fs_resp - RESP_FS) > 1e-9 else resp_f.copy()
 
     n = min(len(ecg_r), int(round(len(resp_r) * ECG_FS / RESP_FS)))
     ecg_r = ecg_r[:n]
@@ -239,6 +256,12 @@ def main() -> None:
         rows.append(process(rec_id, "MIT-BIH_PSG"))
         print("PSG", rec_id, flush=True)
 
+    for rec_id in POLICY["multimodal_policy"].get("apnea_ecg_multimodal_records", []):
+        if rec_id in EXCLUDED_RECORDS:
+            continue
+        rows.append(process(rec_id, "Apnea-ECG"))
+        print("Apnea-ECG", rec_id, flush=True)
+
     import csv
     with (OUT / "signal_qc.csv").open("w", newline="", encoding="utf-8") as fh:
         writer = csv.DictWriter(fh, fieldnames=list(rows[0].keys()))
@@ -247,7 +270,7 @@ def main() -> None:
 
     (OUT / "preprocessing_config.json").write_text(json.dumps(CONFIG, indent=2), encoding="utf-8")
 
-    for rec in ("ucddb002", "slp02a"):
+    for rec in ("ucddb002", "slp02a", "a01"):
         stats = next((r for r in rows if r["record_id"] == rec), None)
         if stats:
             qc_plot(rec, stats["dataset"], stats)

@@ -286,7 +286,8 @@ def train_one(name: str, manifest: pd.DataFrame, norm: dict, duration: int,
           f"subjects={val_rows.subject_id.nunique()} params={n_params(model):,} "
           f"steps/epoch={len(train_loader)}", flush=True)
 
-    best = {"val_loss": float("inf"), "epoch": -1, "state": None}
+    ckpt_metric = TRAIN_CFG.get("checkpoint_metric", "val_loss")
+    best = {"val_loss": float("inf"), "val_roc_auc": -1.0, "epoch": -1, "state": None}
     history = []
 
     # Resume support: a long run on a preemptible session can be restarted without
@@ -295,9 +296,6 @@ def train_one(name: str, manifest: pd.DataFrame, norm: dict, duration: int,
     final_path = out_dir / "checkpoints" / f"{name}.pt"
     start_epoch = 0
     if final_path.exists() and (out_dir / f"metrics_{name}.json").exists():
-        # A finished run must not be retrained by accident: a preempted Colab sweep
-        # re-runs the same command, and silently restarting a completed model would
-        # burn GPU time and produce a second, different result.
         print(f"[{name}] already complete ({final_path.name}), skipping", flush=True)
         return json.loads((out_dir / f"metrics_{name}.json").read_text(encoding="utf-8"))
 
@@ -308,25 +306,21 @@ def train_one(name: str, manifest: pd.DataFrame, norm: dict, duration: int,
         if r.get("scheduler") is not None:
             scheduler.load_state_dict(r["scheduler"])
         else:
-            # Older resume files have no scheduler state; fast-forward it instead.
             for _ in range(r["next_epoch"] * len(train_loader)):
                 scheduler.step()
-        # `state` must always be restored: `best` on disk only carries the scalars.
-        best = {**r["best"], "state": r["best_state"]}
+        best = {"val_roc_auc": -1.0, **r["best"], "state": r["best_state"]}
         if best["state"] is None:
             raise RuntimeError(
                 f"{resume_path} has no best checkpoint state; delete it to restart cleanly")
         best["state"] = {k: v.to(device) for k, v in best["state"].items()}
         history = r["history"]
         start_epoch = r["next_epoch"]
-        # Older resume files carry no RNG state. Without this, a run resumed on Colab gets a
-        # fresh RNG stream and diverges from an uninterrupted run, which defeats the point
-        # of checkpointing epochs.
         if not restore_rng_state(r.get("rng")):
             print(f"[{name}] WARNING: {resume_path.name} has no RNG state; the resumed "
                   f"stream will differ from an uninterrupted run", flush=True)
         print(f"[{name}] resuming at epoch {start_epoch + 1} "
-              f"(best epoch {best['epoch']}, best val loss {best['val_loss']:.4f})",
+              f"(best epoch {best['epoch']}, best val_loss {best['val_loss']:.4f}, "
+              f"best val_auc {best.get('val_roc_auc', float('nan')):.4f})",
               flush=True)
 
     if start_epoch >= max_epochs:
@@ -338,9 +332,13 @@ def train_one(name: str, manifest: pd.DataFrame, norm: dict, duration: int,
         torch.save({"model": model.state_dict(), "optimizer": optimizer.state_dict(),
                     "scheduler": scheduler.state_dict(),
                     "next_epoch": next_epoch,
-                    "best": {"val_loss": best["val_loss"], "epoch": best["epoch"]},
+                    "best": {"val_loss": best["val_loss"],
+                             "val_roc_auc": best.get("val_roc_auc", -1.0),
+                             "epoch": best["epoch"]},
                     "best_state": best["state"], "history": history,
                     "rng": capture_rng_state()}, resume_path)
+
+    from sklearn.metrics import roc_auc_score
 
     for epoch in range(start_epoch, max_epochs):
         model.train()
@@ -363,36 +361,46 @@ def train_one(name: str, manifest: pd.DataFrame, norm: dict, duration: int,
         model.eval()
         t0 = time.perf_counter()
         v_loss, v_n = 0.0, 0
+        v_scores, v_labels = [], []
         with torch.no_grad():
             for batch in val_loader:
                 logits = model(batch["ecg"].to(device, non_blocking=True),
                                batch["resp"].to(device, non_blocking=True))
-                v_loss += float(criterion(logits, batch["label"].to(device,
-                                                                   non_blocking=True))
-                                ) * batch["label"].shape[0]
-                v_n += batch["label"].shape[0]
-        val_loss = v_loss / v_n
+                lbl_dev = batch["label"].to(device, non_blocking=True)
+                v_loss += float(criterion(logits, lbl_dev)) * lbl_dev.shape[0]
+                v_n += lbl_dev.shape[0]
+                v_scores.append(torch.softmax(logits, dim=1)[:, 1].cpu())
+                v_labels.append(batch["label"])
+        val_loss = v_loss / max(v_n, 1)
+        val_y_ep = torch.cat(v_labels).numpy()
+        val_s_ep = torch.cat(v_scores).numpy()
+        val_auc = (float(roc_auc_score(val_y_ep, val_s_ep))
+                   if len(np.unique(val_y_ep)) == 2 else float("nan"))
         val_s = time.perf_counter() - t0
 
         history.append({"epoch": epoch + 1, "train_loss": round(train_loss, 4),
                         "val_loss": round(val_loss, 4),
+                        "val_roc_auc": round(val_auc, 4) if np.isfinite(val_auc) else None,
                         "lr": round(scheduler.get_last_lr()[0], 6),
                         "train_s": round(train_s, 1), "val_s": round(val_s, 1),
-                        # A weight fingerprint per epoch. Losses are rounded to 4 decimals,
-                        # so two runs can print identical numbers while their weights differ;
-                        # this digest is what makes a divergence visible.
+                        # Epoch weight digest detects silent kernel divergence even when rounded losses match.
                         "weights_sha256": weights_digest(model.state_dict())})
         pd.DataFrame(history).to_csv(out_dir / f"history_{name}.csv", index=False)
         print(f"[{name}] epoch {epoch + 1}/{max_epochs} train_loss={train_loss:.4f} "
-              f"val_loss={val_loss:.4f} lr={scheduler.get_last_lr()[0]:.2e} "
-              f"({train_s:.0f}s/{val_s:.0f}s)", flush=True)
+              f"val_loss={val_loss:.4f} val_auc={val_auc:.4f} "
+              f"lr={scheduler.get_last_lr()[0]:.2e} ({train_s:.0f}s/{val_s:.0f}s)", flush=True)
 
-        if val_loss < best["val_loss"] - 1e-6:
-            best = {"val_loss": val_loss, "epoch": epoch + 1,
+        if ckpt_metric == "val_roc_auc" and np.isfinite(val_auc):
+            improved = (best["epoch"] == -1) or (val_auc > best.get("val_roc_auc", -1.0) + 1e-6)
+        else:
+            improved = (best["epoch"] == -1) or (val_loss < best["val_loss"] - 1e-6)
+
+        if improved:
+            best = {"val_loss": val_loss, "val_roc_auc": val_auc, "epoch": epoch + 1,
                     "state": {k: v.detach().clone() for k, v in model.state_dict().items()}}
         elif epoch + 1 - best["epoch"] >= patience:
             print(f"[{name}] early stop after epoch {epoch + 1} "
-                  f"(no improvement for {patience} epochs)", flush=True)
+                  f"(no {ckpt_metric} improvement for {patience} epochs)", flush=True)
             break
         save_resume(epoch + 1)
         if stop_after is not None and epoch + 1 >= stop_after:
@@ -407,6 +415,8 @@ def train_one(name: str, manifest: pd.DataFrame, norm: dict, duration: int,
     ckpt_path = ckpt_dir / f"{name}.pt"
     torch.save({"model": name, "duration_s": duration, "seed": seed,
                 "epoch": best["epoch"], "val_loss": best["val_loss"],
+                "val_roc_auc": best.get("val_roc_auc"),
+                "checkpoint_metric": ckpt_metric,
                 "state_dict": {k: v.cpu() for k, v in best["state"].items()},
                 "config": MODEL_CFG,
                 "train_windows": int(len(train_rows))}, ckpt_path)
@@ -438,12 +448,15 @@ def train_one(name: str, manifest: pd.DataFrame, norm: dict, duration: int,
 
     result = {
         "model": name, "params": n_params(model), "duration_s": duration, "seed": seed,
+        "checkpoint_metric": ckpt_metric,
         "weights_sha256": weights_digest(best["state"]),
         "train_windows": int(len(train_rows)),
         "train_subjects": int(train_rows.subject_id.nunique()),
         "val_windows": int(len(val_rows)),
         "val_subjects": int(val_rows.subject_id.nunique()),
         "best_epoch": best["epoch"], "best_val_loss": round(best["val_loss"], 4),
+        "best_val_roc_auc": (round(best["val_roc_auc"], 4)
+                             if np.isfinite(best.get("val_roc_auc", float("nan"))) else None),
         "epochs_run": len(history), "history": history,
         "class_weights": [round(float(w), 4) for w in weights],
         "threshold": threshold, "threshold_val_f1": round(val_f1, 4),
@@ -455,7 +468,7 @@ def train_one(name: str, manifest: pd.DataFrame, norm: dict, duration: int,
         "checkpoint": rel_or_abs(ckpt_path),
     }
     (out_dir / f"metrics_{name}.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
-    print(f"[{name}] frozen: epoch={best['epoch']} val_loss={best['val_loss']:.4f} "
+    print(f"[{name}] frozen ({ckpt_metric}): epoch={best['epoch']} val_loss={best['val_loss']:.4f} "
           f"threshold={threshold:.3f} val_auc={overall['roc_auc']:.4f} "
           f"val_f1={overall['f1']:.4f}", flush=True)
     return result

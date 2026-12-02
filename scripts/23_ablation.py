@@ -52,6 +52,7 @@ ARMS = {
     "no_clip": {"source": "main", "clip": None, "norm": "dataset"},
     "clip_per_record": {"source": "main", "clip": "per_record", "norm": "dataset"},
     "norm_per_record": {"source": "main", "clip": "fixed", "norm": "per_record"},
+    "no_norm": {"source": "main", "clip": None, "norm": None},
     "no_filter": {"source": "unfiltered", "clip": "fixed", "norm": "dataset"},
 }
 ARM_NAMES = list(ARMS)
@@ -59,12 +60,7 @@ ARM_NAMES = list(ARMS)
 
 def record_stats(records: list[tuple[str, str]], duration: int,
                  source: str = "main") -> dict:
-    """Mean/std per (record, modality), computed from every sample of that record.
-
-    Used by `norm_per_record` and `clip_per_record`. Deliberately label-free and
-    split-blind: it uses only the record's own signal, never other records, so it cannot
-    leak information from validation or test records into training.
-    """
+    """Mean/std per (record, modality), computed from every sample of that record."""
     base = SIG if source == "main" else SIG_UNFILTERED
     out = {}
     for record_id, _dataset in records:
@@ -125,18 +121,15 @@ class AblationDataset(Dataset):
 
             if self.spec["norm"] == "dataset":
                 stats = self.norm[row.dataset][modality]
-                mean, std = stats["mean"], stats["std"]
-            else:
+                seg = (seg - stats["mean"]) / max(stats["std"], 1e-8)
+            elif self.spec["norm"] == "per_record":
                 stats = self.stats[row.record_id][modality]
-                mean, std = stats["mean"], stats["std"]
-            seg = (seg - mean) / max(std, 1e-8)
+                seg = (seg - stats["mean"]) / max(stats["std"], 1e-8)
 
             clip = self.spec["clip"]
             if clip == "fixed":
                 seg = np.clip(seg, -DEFAULT_CLIP, DEFAULT_CLIP)
             elif clip == "per_record":
-                # Scale shown relative to the dataset std, so a record whose own std is
-                # 5.9x the dataset std gets a proportionally wider bound.
                 own = self.stats[row.record_id][modality]["std"]
                 ds_std = self.norm[row.dataset][modality]["std"]
                 ratio = own / max(ds_std, 1e-8)

@@ -35,6 +35,8 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import sys
+from importlib import import_module
 from pathlib import Path
 
 import numpy as np
@@ -43,7 +45,12 @@ import wfdb
 from scipy import signal
 
 ROOT = Path(__file__).resolve().parents[1]
-SRC = ROOT / "apnea-ecg" / "DESTINATION"
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+parse_apnea_ecg_demographics = import_module("01_audit").parse_apnea_ecg_demographics
+
+SRC = (ROOT / "dataset-rm" / "dataset-rm" / "apnea-ecg" / "DESTINATION"
+       if (ROOT / "dataset-rm" / "dataset-rm" / "apnea-ecg" / "DESTINATION").exists()
+       else ROOT / "apnea-ecg" / "DESTINATION")
 OUT_SIG = ROOT / "artifacts" / "signals_apnea_ecg"
 OUT_META = ROOT / "artifacts" / "apnea_ecg"
 
@@ -82,39 +89,54 @@ def detect_mains(x: np.ndarray, fs: float) -> tuple[float | None, float]:
     return best, float(best_ratio)
 
 
-def process(rec_id: str) -> tuple[np.ndarray, dict]:
-    rec = wfdb.rdrecord(str(SRC / rec_id), physical=True)
-    if rec.p_signal.shape[1] != 1:
-        raise ValueError(f"{rec_id}: expected 1 channel, got {rec.p_signal.shape[1]}")
-    fs_in = float(rec.fs)
-    x = rec.p_signal[:, 0].astype(np.float64)
-    n_orig = x.size
-    if not np.isfinite(x).all():
-        bad = int((~np.isfinite(x)).sum())
-        x = np.nan_to_num(x, nan=0.0, posinf=0.0, neginf=0.0)
+def process(rec_id: str, subject_id: str, ahi: float,
+            reuse_signals: bool = False) -> tuple[np.ndarray, dict]:
+    sig_path = OUT_SIG / f"{rec_id}_ecg100.npy"
+    lbl_path = OUT_SIG / f"{rec_id}_labels_apn.npy"
+
+    if reuse_signals and sig_path.exists() and lbl_path.exists():
+        hdr = wfdb.rdheader(str(SRC / rec_id))
+        fs_in = float(hdr.fs)
+        n_orig = int(hdr.sig_len)
+        x = np.load(sig_path)
+        labels = np.load(lbl_path)
+        mains, ratio, notched, bad = None, 1.0, False, 0
     else:
-        bad = 0
+        rec = wfdb.rdrecord(str(SRC / rec_id), physical=True)
+        if rec.p_signal.shape[1] != 1:
+            raise ValueError(f"{rec_id}: expected 1 channel, got {rec.p_signal.shape[1]}")
+        fs_in = float(rec.fs)
+        x = rec.p_signal[:, 0].astype(np.float64)
+        n_orig = x.size
+        if not np.isfinite(x).all():
+            bad = int((~np.isfinite(x)).sum())
+            x = np.nan_to_num(x, nan=0.0, posinf=0.0, neginf=0.0)
+        else:
+            bad = 0
 
-    nyq = fs_in / 2
-    low, high = ECG_BAND[0], min(ECG_BAND[1], nyq * 0.95)
-    x = bandpass(x, fs_in, low, high)
-    mains, ratio = detect_mains(x, fs_in)
-    notched = bool(mains and ratio > 10.0)
-    if notched:
-        x = notch(x, fs_in, mains)
+        nyq = fs_in / 2
+        low, high = ECG_BAND[0], min(ECG_BAND[1], nyq * 0.95)
+        x = bandpass(x, fs_in, low, high)
+        mains, ratio = detect_mains(x, fs_in)
+        notched = bool(mains and ratio > 10.0)
+        if notched:
+            x = notch(x, fs_in, mains)
 
-    if abs(fs_in - ECG_FS_OUT) > 1e-9:
-        g = np.gcd(int(round(fs_in)), int(round(ECG_FS_OUT)))
-        x = signal.resample_poly(x, int(ECG_FS_OUT) // g, int(round(fs_in)) // g)
-    x = x.astype(np.float32)
+        if abs(fs_in - ECG_FS_OUT) > 1e-9:
+            g = np.gcd(int(round(fs_in)), int(round(ECG_FS_OUT)))
+            x = signal.resample_poly(x, int(ECG_FS_OUT) // g, int(round(fs_in)) // g)
+        x = x.astype(np.float32)
 
-    ann = wfdb.rdann(str(SRC / rec_id), "apn")
-    labels = np.full(len(ann.symbol), -1, dtype=np.int8)
-    for i, s in enumerate(ann.symbol):
-        labels[i] = 1 if s == "A" else (0 if s == "N" else -1)
+        ann = wfdb.rdann(str(SRC / rec_id), "apn")
+        labels = np.full(len(ann.symbol), -1, dtype=np.int8)
+        for i, s in enumerate(ann.symbol):
+            labels[i] = 1 if s == "A" else (0 if s == "N" else -1)
+
+        np.save(sig_path, x)
+        np.save(lbl_path, labels)
 
     meta = {
-        "record_id": rec_id, "subject_id": rec_id,
+        "record_id": rec_id, "subject_id": subject_id, "ahi": round(float(ahi), 4),
         "fs_in": fs_in, "fs_out": ECG_FS_OUT,
         "samples": int(x.size), "duration_s": round(x.size / ECG_FS_OUT, 1),
         "source_samples": int(n_orig),
@@ -129,8 +151,6 @@ def process(rec_id: str) -> tuple[np.ndarray, dict]:
         "ecg_std": round(float(np.std(x)), 6),
         "ecg_min": round(float(np.min(x)), 6), "ecg_max": round(float(np.max(x)), 6),
     }
-    np.save(OUT_SIG / f"{rec_id}_ecg100.npy", x)
-    np.save(OUT_SIG / f"{rec_id}_labels_apn.npy", labels)
     return labels, meta
 
 
@@ -138,32 +158,35 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--limit", type=int, default=None,
                     help="process only the first N records (smoke check)")
+    ap.add_argument("--reuse-signals", action="store_true",
+                    help="reuse existing .npy caches and rebuild metadata with demographic subject IDs")
     args = ap.parse_args()
 
     OUT_SIG.mkdir(parents=True, exist_ok=True)
     OUT_META.mkdir(parents=True, exist_ok=True)
 
+    rec_to_subj, ahi_by_rec = parse_apnea_ecg_demographics(SRC)
     listed = (SRC / "RECORDS").read_text(encoding="utf-8").split()
     derived = [r for r in listed if DERIVED.fullmatch(r)]
     records = [r for r in listed if not DERIVED.fullmatch(r)]
     if args.limit:
         records = records[:args.limit]
     print(f"{len(listed)} ids listed, {len(derived)} derived excluded, "
-          f"{len(records)} processed\n", flush=True)
+          f"{len(records)} processed across {len(set(rec_to_subj[r] for r in records))} subjects\n",
+          flush=True)
 
     rows = []
     for rec_id in records:
-        labels, meta = process(rec_id)
+        labels, meta = process(rec_id, rec_to_subj[rec_id], ahi_by_rec[rec_id],
+                               reuse_signals=args.reuse_signals)
         rows.append(meta)
-        print(f"{rec_id}: {meta['duration_s']:.0f}s, {meta['labelled_minutes']} labelled min, "
-              f"pos={meta['positive_fraction']:.3f}, mains={meta['mains_hz']} "
-              f"({meta['mains_ratio']})", flush=True)
+        print(f"{rec_id} ({meta['subject_id']}, AHI={meta['ahi']}): "
+              f"{meta['duration_s']:.0f}s, {meta['labelled_minutes']} labelled min, "
+              f"pos={meta['positive_fraction']:.3f}", flush=True)
 
     df = pd.DataFrame(rows)
     df.to_csv(OUT_META / "records.csv", index=False)
 
-    # Annotation coverage matters: a record whose labels stop early would otherwise let the
-    # window builder score an unlabelled tail as normal.
     df["coverage"] = df.annotated_s / df.duration_s
     short = df[df.coverage < 0.99]
     summary = {
@@ -171,6 +194,7 @@ def main() -> None:
         "records_listed": len(listed),
         "derived_records_excluded": sorted(derived),
         "records_processed": len(df),
+        "unique_subjects": int(df.subject_id.nunique()),
         "total_hours": round(float(df.duration_s.sum()) / 3600, 1),
         "labelled_minutes": int(df.labelled_minutes.sum()),
         "positive_minutes": int(df.positive_minutes.sum()),
@@ -181,8 +205,8 @@ def main() -> None:
             "bandpass_hz": list(ECG_BAND), "order": FILTER_ORDER, "zero_phase": True,
             "notch": "50/60 Hz if prominence > 10", "target_fs_hz": ECG_FS_OUT,
         },
-        "label_rule": "per-minute A/N annotation; A -> positive. Windows inherit the label of "
-                      "the minute they fall in, which is a weak label like the PSG epoch rule.",
+        "subject_mapping": "32 unique patients derived from (sex, age, height, weight) in additional-information.txt",
+        "label_rule": "per-minute A/N annotation; A -> positive. Windows must lie strictly inside one annotated minute.",
         "normalization": "not applied here; training-only statistics at window materialisation",
     }
     (OUT_META / "cache_summary.json").write_text(json.dumps(summary, indent=2),

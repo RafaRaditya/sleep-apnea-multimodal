@@ -94,13 +94,15 @@ def measure(model: torch.nn.Module, ecg: torch.Tensor, resp: torch.Tensor,
     n = ecg.shape[0]
 
     for _ in range(warmup):
-        model(ecg, resp)
+        for i in range(0, n, batch_size):
+            model(ecg[i:i + batch_size], resp[i:i + batch_size])
         sync(device)
 
     per_window_ms = []
     for _ in range(repeats):
         t0 = time.perf_counter()
-        model(ecg, resp)
+        for i in range(0, n, batch_size):
+            model(ecg[i:i + batch_size], resp[i:i + batch_size])
         sync(device)
         per_window_ms.append((time.perf_counter() - t0) * 1000 / n)
 
@@ -132,6 +134,8 @@ def main() -> None:
     ap.add_argument("--warmup", type=int, default=3, help="untimed passes before measuring")
     ap.add_argument("--repeats", type=int, default=20, help="timed passes")
     ap.add_argument("--out", default=str(OUT / "inference_benchmark.csv"))
+    ap.add_argument("--train-root", default=str(ART / "train"),
+                    help="root directory containing seed<seed>_<duration>s/frozen.json")
     args = ap.parse_args()
 
     seeds = [int(s) for s in args.seeds.split(",") if s.strip()]
@@ -139,11 +143,12 @@ def main() -> None:
     models = [m.strip() for m in args.models.split(",") if m.strip()]
     device = train_mod.pick_device(args.device)
     kind, name = device_label(device)
+    train_root = Path(args.train_root).resolve()
 
     rows = []
     for duration in durations:
         for seed in seeds:
-            frozen_path = ART / "train" / f"seed{seed}_{duration}s" / "frozen.json"
+            frozen_path = train_root / f"seed{seed}_{duration}s" / "frozen.json"
             if not frozen_path.exists():
                 print(f"missing freeze record, skipped: {frozen_path}", flush=True)
                 continue

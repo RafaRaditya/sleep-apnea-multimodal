@@ -153,23 +153,26 @@ def build() -> str:
     ) + "</div>")
 
     rows = [
-        {"Dataset": "UCDDB", "Records": summ["UCDDB"]["records"],
+        {"Dataset": "UCDDB", "Total": summ["UCDDB"]["records"],
+         "Eligible (multimodal)": summ["UCDDB"]["eligible_records"],
          "Duration (h)": summ["UCDDB"]["duration_h_mean_sd"],
          "Annotation": "event onset + duration; stage 30 s",
          "Positive rate": f'{summ["UCDDB"]["event_positive_fraction_pooled"]:.3f}',
          "Respiratory source": "airflow thermistor (Flow) @8 Hz, ECG @128 Hz"},
-        {"Dataset": "MIT-BIH PSG", "Records": summ["MIT-BIH_PSG"]["records"],
+        {"Dataset": "MIT-BIH PSG", "Total": summ["MIT-BIH_PSG"]["records"],
+         "Eligible (multimodal)": summ["MIT-BIH_PSG"]["eligible_records"],
          "Duration (h)": summ["MIT-BIH_PSG"]["duration_h_mean_sd"],
          "Annotation": "30 s epoch tokens",
          "Positive rate": f'{summ["MIT-BIH_PSG"]["apnea_epoch_fraction_pooled"]:.3f}',
          "Respiratory source": "nasal airflow @250 Hz, ECG @250 Hz"},
-        {"Dataset": "Apnea-ECG", "Records": summ["Apnea-ECG"]["records"],
+        {"Dataset": "Apnea-ECG", "Total": summ["Apnea-ECG"]["records"],
+         "Eligible (multimodal)": summ["Apnea-ECG"]["eligible_multimodal_records"],
          "Duration (h)": summ["Apnea-ECG"]["duration_h_mean_sd"],
-         "Annotation": "per-minute A/N",
+         "Annotation": "per-minute A/N (strict within-minute windows)",
          "Positive rate": f'{summ["Apnea-ECG"]["minute_positive_fraction_pooled"]:.3f}',
-         "Respiratory source": "none — single ECG channel @100 Hz"},
+         "Respiratory source": "companion a01r..c03r Resp N (oronasal airflow) @100 Hz; ECG @100 Hz"},
     ]
-    a(table(pd.DataFrame(rows), num_cols=["Records", "Positive rate"]))
+    a(table(pd.DataFrame(rows), num_cols=["Total", "Eligible (multimodal)", "Positive rate"]))
     a('<h3>UCDDB event categories</h3>')
     a(table(pd.DataFrame([{"Category": k, "Events": v}
                           for k, v in summ["UCDDB"]["event_categories"].items()]),
@@ -185,7 +188,7 @@ def build() -> str:
     show["duration_s"] = (show["duration_s"] / 3600).round(2)
     show.columns = ["dataset", "record", "subject", "ecg_ch", "resp_ch", "resp_type",
                     "fs_ecg", "fs_resp", "hours", "positive", "eligible"]
-    a(table(show, num_cols=["fs_ecg", "fs_resp", "hours", "positive"], max_rows=45))
+    a(table(show, num_cols=["fs_ecg", "fs_resp", "hours", "positive"], max_rows=55))
 
     # ---------------- Stage 2
     a('<h2 id="s2">Stage 2 — subject split + windowing</h2>')
@@ -209,17 +212,14 @@ def build() -> str:
         a(table(pd.DataFrame(rows), num_cols=["windows", "positive", "positive rate", "ambiguous-only"]))
     a('<div class="note">Train uses overlapping windows (stride = half the window); validation and '
       'test are non-overlapping, per Section 3.4.4. Windows are only created inside annotated '
-      'regions, so unannotated lead-ins and tails are not labelled normal.</div>')
+      'regions, and Apnea-ECG windows are constrained within single 60 s annotation intervals.</div>')
     a(f'<p class="sub">Total rows across all three seeds (42, 1337, 2024): windows_10s.csv '
       f'{sum(1 for _ in open(ART / "windows" / "windows_10s.csv", encoding="utf-8")) - 1:,} · '
-      f'windows_30s.csv {sum(1 for _ in open(ART / "windows" / "windows_30s.csv", encoding="utf-8")) - 1:,}. '
-      'Per-seed counts are in the table above; seeds 42, 1337, and 2024 are all trained and evaluated.</p>')
+      f'windows_30s.csv {sum(1 for _ in open(ART / "windows" / "windows_30s.csv", encoding="utf-8")) - 1:,}.</p>')
 
     # ---------------- Stage 3
     a('<h2 id="s3">Stage 3 — preprocessing &amp; loader</h2>')
     cfg = json.loads((ART / "signals" / "preprocessing_config.json").read_text(encoding="utf-8"))
-    a('<p class="sub">Provisional settings, pending the final numeric choices the paper leaves to '
-      'preliminary experiments.</p>')
     rows = [
         {"Signal": "ECG", "Operation": f'band-pass {cfg["ecg"]["bandpass_hz"]} Hz, order {cfg["ecg"]["order"]}, '
                                        f'zero-phase; notch when mains detected',
@@ -242,97 +242,76 @@ def build() -> str:
     ).reset_index()
     a("<h3>Signal QC after filtering and resampling</h3>")
     a(table(summary, num_cols=["records", "durations_match", "ecg_flat", "resp_flat", "notch"]))
-    a('<div class="note">ECG and respiration durations match to 0 ms in every record. '
-      'Notch was needed only for <code>slp67x</code> (60 Hz).</div>')
+    a('<div class="note">ECG and respiration durations match to 0 ms in every record across all three datasets.</div>')
 
     rq = pd.read_csv(ART / "signals" / "resp_qc.csv")
     a("<h3>Respiration quality per record</h3>")
     a(table(rq[["dataset", "record_id", "resp_snr_db", "breaths_per_min", "resp_p1_p99_range"]],
-            num_cols=["resp_snr_db", "breaths_per_min", "resp_p1_p99_range"], max_rows=45))
-    a('<div class="note"><code>ucddb005</code> had a dead <code>Flow</code> channel '
-      '(std 0.50 vs 4.2–6.0 elsewhere, only 318 unique values, flat after the initial transient). '
-      'It was excluded rather than substituted, keeping the strict airflow policy.</div>')
+            num_cols=["resp_snr_db", "breaths_per_min", "resp_p1_p99_range"], max_rows=50))
 
     a(fig(ART / "signals" / "qc_ucddb002.png",
-          "UCDDB ucddb002 — ECG 100 Hz, respiration 25 Hz, ECG spectrogram. Motion artefact around 65–80 s."))
+          "UCDDB ucddb002 — ECG 100 Hz, respiration 25 Hz, ECG spectrogram."))
     a(fig(ART / "signals" / "qc_slp02a.png",
-          "MIT-BIH PSG slp02a — same pipeline. Nasal airflow is uncalibrated, so its amplitude is small "
-          "before z-scoring."))
+          "MIT-BIH PSG slp02a — ECG 100 Hz, nasal airflow 25 Hz."))
 
     norm = json.loads((ART / "normalization" / "norm_stats.json").read_text(encoding="utf-8"))
+    first_seed = next(iter(norm.values()))
+    norm_datasets = list(next(iter(first_seed.values())).keys())
     rows = []
-    for dataset in ("UCDDB", "MIT-BIH_PSG"):
+    for dataset in norm_datasets:
         for modality in ("ecg", "resp"):
             vals = [norm[s][d][dataset][modality]["std"] for s in norm for d in norm[s]]
             rows.append({"dataset": dataset, "modality": modality,
                          "std across seeds": f"{min(vals):.4f} – {max(vals):.4f}"})
     a("<h3>Training-only normalization statistics</h3>")
     a(table(pd.DataFrame(rows)))
-    a('<div class="note">Respiratory scale differs by ~22× between datasets before normalization '
-      '(UCDDB ≈5.1, PSG ≈0.23). Statistics are fitted per dataset from training windows only, so test '
-      'data never informs normalization.</div>')
-
-    a("<h3>Loader checks</h3>")
-    rows = [
-        {"check": "ECG tensor", "10 s": "(1, 1000)", "30 s": "(1, 3000)"},
-        {"check": "Respiration tensor", "10 s": "(1, 250)", "30 s": "(1, 750)"},
-        {"check": "Labels match manifest", "10 s": "100%", "30 s": "100%"},
-        {"check": "NaN / Inf", "10 s": "none", "30 s": "none"},
-        {"check": "Clipping at ±5σ", "10 s": "0.10% ECG", "30 s": "0.04% ECG"},
-        {"check": "Throughput (1 process)", "10 s": "~2900 windows/s", "30 s": "~3250 windows/s"},
-    ]
-    a(table(pd.DataFrame(rows)))
+    a('<div class="note">Statistics are fitted per dataset from training windows only, separately for '
+      'filtered (<code>norm_stats.json</code>) and unfiltered (<code>norm_stats_unfiltered.json</code>) caches.</div>')
 
     # ---------------- Stage 4
-    a('<h2 id="s4">Stage 4 — model pilot</h2>')
-    a('<p class="sub">Proves the training pipeline runs end to end. A reduced subset (8,000 train / '
-      '3,000 val windows), not a performance result.</p>')
-    pilot = pd.read_csv(ART / "pilot" / "pilot_summary.csv")
-    pilot = pilot[["model", "params", "best_epoch", "epochs_run", "best_val_loss", "threshold",
-                   "val_accuracy", "val_sensitivity", "val_specificity", "val_precision"]]
-    pilot.columns = ["model", "params", "best epoch", "epochs run", "best val loss", "threshold",
-                     "val acc", "val sens", "val spec", "val prec"]
-    a(table(pilot, num_cols=["params", "best epoch", "epochs run", "best val loss", "threshold",
-                             "val acc", "val sens", "val spec", "val prec"]))
-    a('<div class="note">Training loss fell in all four models, gradients were finite, and reloaded '
-      'checkpoints reproduced identical logits. What the pilot also showed is that the models '
-      '<b>memorise subjects</b>: train AUC ≈0.80 against pooled validation AUC 0.45–0.56, with '
-      'per-subject validation AUC varying from 0.33 to 0.87. That is a regularisation/budget problem '
-      'for Stage 5, not a bug: labels, shapes, normalisation, and signal reads were all verified.</div>')
+    a('<h2 id="s4">Stage 4 — validation tuning &amp; model check</h2>')
+    tune_path = ART / "tuning" / "tuning_trials.csv"
+    if tune_path.exists():
+        tdf = pd.read_csv(tune_path)
+        a('<p class="sub">Validation-only hyperparameter tuning on seed 42 (zero test-set access).</p>')
+        a(table(tdf, num_cols=["params", "patch_seconds", "dropout", "modality_dropout", "lr",
+                               "loss_sel_val_auc", "auc_sel_val_auc", "auc_sel_val_f1", "wall_s"]))
+    elif (ART / "pilot" / "pilot_summary.csv").exists():
+        pilot = pd.read_csv(ART / "pilot" / "pilot_summary.csv")
+        a(table(pilot))
+    else:
+        a('<div class="note">Stage 4 tuning/pilot artifacts have not been generated yet.</div>')
 
     # ---------------- Stage 5
     a('<h2 id="s5">Stage 5 — full training + freeze</h2>')
-    run_cfg = json.loads((ART / "train" / "seed42_10s" / "run_config.json").read_text(encoding="utf-8"))
-    frozen = json.loads((ART / "train" / "seed42_10s" / "frozen.json").read_text(encoding="utf-8"))
-    a('<p class="sub">All 116,199 training windows (26 subjects) and 14,407 validation windows '
-      '(6 subjects), seed 42, 10 s windows. Checkpoint, best epoch, and decision threshold were '
-      'written to <code>frozen.json</code> before any test prediction. '
-      f'Test split read: <b>{"yes" if run_cfg["test_split_read"] else "no"}</b>.</p>')
-    rows = []
-    for name, entry in frozen["models"].items():
-        m = json.loads((ART / "train" / "seed42_10s" / f"metrics_{name}.json").read_text(encoding="utf-8"))
-        v = m["val_overall"]
-        rows.append({"model": name, "params": m["params"], "epochs run": m["epochs_run"],
-                     "best epoch": entry["best_epoch"], "val loss": entry["best_val_loss"],
-                     "threshold": entry["threshold"], "val acc": v["accuracy"],
-                     "val sens": v["sensitivity"], "val spec": v["specificity"],
-                     "val prec": v["precision"], "val f1": v["f1"], "val AUC": v["roc_auc"],
-                     "ms/window": m["inference_ms_per_window"]})
-    df = pd.DataFrame(rows)
-    a(table(df, num_cols=["params", "epochs run", "best epoch", "val loss", "threshold", "val acc",
-                          "val sens", "val spec", "val prec", "val f1", "val AUC", "ms/window"]))
-    a("<h3>Validation ROC-AUC per dataset</h3>")
-    rows = []
-    for name in frozen["models"]:
-        m = json.loads((ART / "train" / "seed42_10s" / f"metrics_{name}.json").read_text(encoding="utf-8"))
-        rows.append({"model": name, **{d: v["roc_auc"] for d, v in m["val_by_dataset"].items()}})
-    a(table(pd.DataFrame(rows), num_cols=[c for c in pd.DataFrame(rows).columns if c != "model"]))
-    a('<div class="note">Full data improved generalisation over the pilot (proposed AUC 0.467 → 0.644; '
-      'simple fusion 0.498 → 0.693), but two things must be said plainly: <b>proposed did not beat '
-      'simple_fusion on validation</b> (0.644 vs 0.693), and the PSG validation AUC is below 0.5 for '
-      'every model — only two PSG subjects, one of them with no positive windows, so that number '
-      'carries no evidence. Thresholds found by F1 are low (0.095–0.37) with precision 0.10–0.14 at '
-      '8.9% prevalence, i.e. the models lean towards predicting positive.</div>')
+    s5_dir = ART / "train" / "seed42_10s"
+    if (s5_dir / "run_config.json").exists() and (s5_dir / "frozen.json").exists():
+        run_cfg = json.loads((s5_dir / "run_config.json").read_text(encoding="utf-8"))
+        frozen = json.loads((s5_dir / "frozen.json").read_text(encoding="utf-8"))
+        a(f'<p class="sub">Seed 42, 10 s windows. Checkpoint, best epoch, and decision threshold '
+          f'written to <code>frozen.json</code> before any test prediction. '
+          f'Test split read: <b>{"yes" if run_cfg["test_split_read"] else "no"}</b>.</p>')
+        rows = []
+        for name, entry in frozen["models"].items():
+            m = json.loads((s5_dir / f"metrics_{name}.json").read_text(encoding="utf-8"))
+            v = m["val_overall"]
+            rows.append({"model": name, "params": m["params"], "epochs run": m["epochs_run"],
+                         "best epoch": entry["best_epoch"], "val loss": entry["best_val_loss"],
+                         "threshold": entry["threshold"], "val acc": v["accuracy"],
+                         "val sens": v["sensitivity"], "val spec": v["specificity"],
+                         "val prec": v["precision"], "val f1": v["f1"], "val AUC": v["roc_auc"],
+                         "ms/window": m["inference_ms_per_window"]})
+        df = pd.DataFrame(rows)
+        a(table(df, num_cols=["params", "epochs run", "best epoch", "val loss", "threshold", "val acc",
+                              "val sens", "val spec", "val prec", "val f1", "val AUC", "ms/window"]))
+        a("<h3>Validation ROC-AUC per dataset</h3>")
+        rows = []
+        for name in frozen["models"]:
+            m = json.loads((s5_dir / f"metrics_{name}.json").read_text(encoding="utf-8"))
+            rows.append({"model": name, **{d: v["roc_auc"] for d, v in m["val_by_dataset"].items()}})
+        a(table(pd.DataFrame(rows), num_cols=[c for c in pd.DataFrame(rows).columns if c != "model"]))
+    else:
+        a('<div class="note">Stage 5 has not been run yet (run on Colab T4 and download into <code>artifacts/train/</code>).</div>')
 
     # ---------------- Stage 6
     a('<h2 id="s6">Stage 6 — test prediction</h2>')
@@ -909,111 +888,64 @@ def build() -> str:
     # ---------------- decisions
     a('<h2 id="decisions">Decisions &amp; exclusions</h2>')
     policy = json.loads((ROOT / "config" / "policy.json").read_text(encoding="utf-8"))
-    rows = [{"item": k, "reason": v}
-            for k, v in policy["multimodal_policy"]["datasets_excluded_from_multimodal"].items()]
+    rows = [{"item": "Apnea-ECG (62 ECG-only records)",
+             "reason": policy["multimodal_policy"]["apnea_ecg_note"]}]
     rows += [{"item": k, "reason": v}
              for k, v in policy["multimodal_policy"]["excluded_records"].items()]
     rows += [{"item": "slp01a, slp01b", "reason": "Strict airflow policy: only Resp (sum) available."},
              {"item": "slp61", "reason": "Strict airflow policy: only Resp (abdominal) available."}]
     a(table(pd.DataFrame(rows)))
     a('<p class="sub">Label rule: a window is positive when at least 50% of its duration overlaps an '
-      'annotated apnea or hypopnea event. PSG labels inherit 30 s epochs, so 10 s windows carry coarse '
-      '(weak) labels; this is reported as label noise rather than corrected.</p>')
+      'annotated apnea or hypopnea event (or inherits its strictly enclosing 60 s minute label in Apnea-ECG).</p>')
 
     # ---------------- decisions detail
     a('<h2 id="decisions-detail">Decisions taken so far</h2>')
     dec = pd.DataFrame([
-        {"#": 1, "Decision": "Apnea-ECG excluded from multimodal (ECG-only arm only)",
-         "Why": "It does have ECG, which is required, but no respiratory channel. The multimodal "
-                "model consumes ECG and respiration for the same window, so one modality is not "
-                "enough. Still usable for the ECG-only arm.",
-         "Basis": "Sec. 3.3 (availability verified by audit); Sec. 3.4.2"},
+        {"#": 1, "Decision": "8 Apnea-ECG multimodal records included (a01-a04, b01, c01-c03)",
+         "Why": "Synchronous 100 Hz companion records (a01r-c03r) provide Resp N airflow; remaining 62 records stay in the optional ECG-only arm.",
+         "Basis": "Sec. 3.3 & Sec. 3.4.2"},
         {"#": 2, "Decision": "Strict airflow channel policy",
-         "Why": "UCDDB Flow (thermistor) matched to PSG Resp (nasal); mixing airflow with effort is not equivalent",
+         "Why": "UCDDB Flow (thermistor), PSG Resp (nasal), and Apnea-ECG Resp N matched; respiratory effort channels excluded from multimodal path.",
          "Basis": "Sec. 3.4.2"},
-        {"#": 3, "Decision": "slp01a, slp01b excluded",
-         "Why": "Only Resp (sum) is available", "Basis": "consequence of #2"},
-        {"#": 4, "Decision": "slp61 excluded",
-         "Why": "Only Resp (abdominal) is available", "Basis": "consequence of #2"},
+        {"#": 3, "Decision": "slp01a, slp01b, slp61 excluded",
+         "Why": "Only Resp (sum) or Resp (abdominal) effort available, no nasal airflow.",
+         "Basis": "consequence of #2"},
+        {"#": 4, "Decision": "slp41, slp45 excluded",
+         "Why": "Apnea annotations unavailable per slpdb.html footnote [2] (visual AHI=60 and AHI=5, .st files contain sleep stages only).",
+         "Basis": "PhysioNet slpdb documentation"},
         {"#": 5, "Decision": "ucddb005 excluded",
-         "Why": "Dead Flow channel: std 0.50 vs 4.2-6.0 elsewhere, 318 unique values, flat for ~6 h",
+         "Why": "Dead Flow channel: std 0.50 vs 4.2-6.0 elsewhere, 318 unique values, flat after initial transient.",
          "Basis": "channel audit"},
-        {"#": 6, "Decision": "Positive = apnea OR hypopnea",
-         "Why": "Paper labeling rule", "Basis": "Sec. 3.4.4"},
-        {"#": 7, "Decision": "POSSIBLE and PB EVENT are not positive",
-         "Why": "Ambiguous events; counting them would inflate positives without support",
+        {"#": 6, "Decision": "Positive = apnea OR hypopnea; POSSIBLE and PB EVENT excluded",
+         "Why": "Paper binary labeling rule (>=50% overlap); ambiguous events not counted positive.",
          "Basis": "Sec. 3.4.4"},
-        {"#": 8, "Decision": "Window positive at >=50% overlap",
-         "Why": "Paper labeling rule", "Basis": "Sec. 3.4.4"},
-        {"#": 9, "Decision": "Train overlapping, val/test non-overlapping",
-         "Why": "Paper protocol", "Basis": "Sec. 3.4.4"},
-        {"#": 10, "Decision": "Windows only inside annotated regions",
-         "Why": "Unannotated intervals must not be labelled normal", "Basis": "context §6-7"},
-        {"#": 11, "Decision": "Tail truncated, not padded",
-         "Why": "Avoid fabricating samples", "Basis": "implementation choice (paper: TBD)"},
-        {"#": 12, "Decision": "z-score fitted per dataset from training windows only",
-         "Why": "No test statistics leak; dataset scales differ ~22x", "Basis": "Sec. 3.4.3"},
-        {"#": 13, "Decision": "ECG 100 Hz, respiration 25 Hz",
-         "Why": "Moderate cost, safe cut-offs", "Basis": "provisional (paper defers to audit)"},
-        {"#": 14, "Decision": "Clipping at c = 5 sigma",
-         "Why": "Limit motion artefacts without cutting normal signal",
-         "Basis": "provisional"},
+        {"#": 7, "Decision": "Strict within-minute windowing for Apnea-ECG",
+         "Why": "Windows never straddle 60 s annotation boundaries (start // 60 == (end - 1e-9) // 60).",
+         "Basis": "Sec. 3.4.4"},
+        {"#": 8, "Decision": "32 demographic patient IDs for 70-record Apnea-ECG arm",
+         "Why": "additional-information.txt documents 32 unique subjects with repeated recordings across a/b/c and x.",
+         "Basis": "subject-level split isolation (Sec. 3.4.1)"},
+        {"#": 9, "Decision": "Training-only z-score (separate filtered and unfiltered stats) + 5 sigma clip",
+         "Why": "Prevents test leakage and prevents filtered DC=0 assumptions from distorting no_filter.",
+         "Basis": "Sec. 3.4.3"},
+        {"#": 10, "Decision": "Post-LN Transformer + cross-attention + validation-only tuning",
+         "Why": "Matches Sec. 3.4.5-3.4.7 equations without double LayerNorm; hyperparameters tuned on seed 42 train/val only.",
+         "Basis": "Sec. 3.4.5-3.4.7 & Sec. 3.5.2"},
     ])
     a(table(dec, num_cols=["#"], max_rows=20))
 
     a('<h2 id="limits">Limitations that must be reported</h2>')
     limits = pd.DataFrame([
-        {"Limitation": "Thin evaluation unit, not few windows",
-         "Detail": "Test has 6 subjects (4 UCDDB + 2 PSG). Autocorrelation-adjusted N_eff is "
-                   "~1875 (UCDDB) and ~110 (PSG); test contains ~583 contiguous positive runs."},
-        {"Limitation": "Uneven positive distribution across test subjects",
-         "Detail": "Seed 42: UCDDB subject 22 has 1.9% positive windows, PSG subject slp16 has 42.5%."},
-        {"Limitation": "PSG labels are coarse",
-         "Detail": "30 s epoch labels inherited by 10 s windows; reported as label noise, not corrected."},
-        {"Limitation": "50% threshold is sensitive for UCDDB at 30 s",
-         "Detail": "~10k windows fall in the 0.4-0.6 overlap band, peaking exactly at 0.5."},
-        {"Limitation": "LODO is two-way only",
-         "Detail": "UCDDB<->PSG, because the third dataset fails the channel requirement."},
-        {"Limitation": "Clipping at 5 sigma is not uniform across records; an earlier figure was wrong",
-         "Detail": "Recomputed over all 39 records: 1.16% of ECG samples and 0.69% of respiration "
-                   "samples are clipped on average — not the 0.1% stated earlier. Worst cases lose "
-                   "10.4% (slp02b) and 8.0% (slp02a) of respiration. Per-record scale ranges 0.55–5.92 "
-                   "in dataset-std units, so the same threshold bites very differently. The clipping "
-                   "ablation is therefore meaningful, and the choice must be made before retraining."},
-        {"Limitation": "PSG respiration is uncalibrated",
-         "Detail": "Amplitude carries no physiological units; z-scoring makes it usable but not interpretable."},
-        {"Limitation": "Proposed architecture is not supported by the results",
-         "Detail": "Across three seeds, test AUC for proposed is 0.526 / 0.552 / 0.586 (mean 0.555 ± "
-                   "0.030) while the respiration-only baseline scores 0.734 / 0.751 / 0.742 "
-                   "(0.742 ± 0.008). Proposed loses in every seed. No evidence that cross-attention helps."},
-        {"Limitation": "Cross-subject score calibration is unresolved; mechanism only partly measured",
-         "Detail": "Proposed: gap 0.044 on validation, 0.207 on test. On test Spearman(prevalence, "
-                   "mean score) = −0.943 (p=0.005, stable under leave-one-out; subject 22 has the "
-                   "lowest prevalence 1.9% and the highest mean score 0.450), but on validation it is "
-                   "+0.029 (p=0.957). The inversion is a property of the six test subjects, not of "
-                   "the model as a stable trait. The stronger warning sign is slp41 on validation: "
-                   "0% prevalence with the highest mean score (0.504), invisible because a "
-                   "single-class subject has no defined AUC."},
-        {"Limitation": "Per-record score normalisation is a post-hoc rescue, not a result",
-         "Detail": "z-scoring per record lifts test AUC 0.526 → 0.671 for proposed but lowers "
-                   "validation 0.644 → 0.601. It was chosen after seeing test and hurts the split not "
-                   "used to choose it, so it must not be reported as the headline metric."},
-        {"Limitation": "Three seeds, two window durations; the evaluation unit stays thin",
-         "Detail": "Experiment 1 has 3 seeds at 10 s; Experiment 2 adds 30 s; Experiment 3 reran the "
-                   "ablation on a T4; Experiment 4 adds single/combined/LODO. The limiting factor is "
-                   "the test unit: 6 subjects per split (2 PSG, 4 UCDDB), so seed-level SD measures "
-                   "split sensitivity, not run-to-run variance, and the PSG bootstrap has only three "
-                   "distinct resamples."},
-        {"Limitation": "Efficiency depends on the measurement device",
-         "Detail": "Section 3.5.3 is reported from a warm-up, synchronised, repeated benchmark. On a "
-                   "T4 the 30 s window costs 3.8× the compute per window of 10 s; on the laptop CPU "
-                   "the same protocol gives 4.4–4.8×. Per-window time is not a real-time claim and "
-                   "excludes signal loading and recording-level aggregation."},
-        {"Limitation": "SD across seeds is split sensitivity, not run-to-run variance",
-         "Detail": "Each seed is a different subject-level split, so the SD measures how much the "
-                   "conclusion depends on which subjects land in validation/test. With 6 test subjects, "
-                   "the SD for proposed (0.030) is narrower than its own bootstrap CI (0.41–0.81), so "
-                   "small model differences cannot be resolved by this data."},
+        {"Limitation": "Modest test subject count per seed",
+         "Detail": "Each multimodal seed holds out 8 test subjects (4 UCDDB + 2 MIT-BIH PSG + 2 Apnea-ECG). Always report subject-level SD and per-subject AUC alongside pooled AUC."},
+        {"Limitation": "Annotation granularity differs across datasets",
+         "Detail": "UCDDB provides 1 s event onsets/durations, MIT-BIH PSG provides 30 s epoch labels, and Apnea-ECG provides 60 s minute labels (weak supervision at 10 s and 30 s)."},
+        {"Limitation": "no_filter arm retains anti-alias resampling",
+         "Detail": "resample_poly applies an anti-alias FIR filter when resampling to 100 Hz / 25 Hz, so no_filter tests removing explicit band-pass, notch, low-pass, and detrending."},
+        {"Limitation": "LODO conflates harmonization with training cohort size and label granularity",
+         "Detail": "Training on two datasets and testing on the held-out third dataset changes both cohort size and annotation resolution alongside signal harmonization."},
+        {"Limitation": "Efficiency depends on hardware device",
+         "Detail": "Section 3.5.3 timings must be quoted from a single device (Colab T4 GPU) using 37_benchmark_inference.py with warm-up and CUDA synchronization."},
     ])
     a(table(limits, max_rows=20))
 

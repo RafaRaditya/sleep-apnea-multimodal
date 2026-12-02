@@ -106,18 +106,26 @@ def verify_slpdb() -> dict:
 
 def verify_apnea_ecg() -> dict:
     combos = collections.Counter()
+    resp_combos = collections.Counter()
     records = (DATA / "apnea-ecg" / "DESTINATION" / "RECORDS").read_text().split()
     base = [r for r in records if not re.fullmatch(r"[abc]\d{2}(r|er)", r)]
+    resp_recs = [r for r in records if re.fullmatch(r"[abc]\d{2}r", r)]
     for rec in base:
         h = wfdb.rdheader(str(DATA / "apnea-ecg" / "DESTINATION" / rec))
         combos[(tuple(h.sig_name), h.fs)] += 1
+    for rec in resp_recs:
+        h = wfdb.rdheader(str(DATA / "apnea-ecg" / "DESTINATION" / rec))
+        resp_combos[(tuple(h.sig_name), h.fs)] += 1
     return {
         "records_listed": len(records),
         "base_records": len(base),
-        "derived_records": len(records) - len(base),
+        "companion_respiratory_records": sorted(resp_recs),
+        "combined_header_aliases": sorted(r for r in records if re.fullmatch(r"[abc]\d{2}er", r)),
         "channel_layouts": len(combos),
         "layouts": [{"channels": list(names), "fs": fs, "count": n}
                     for (names, fs), n in combos.items()],
+        "companion_resp_layouts": [{"channels": list(names), "fs": fs, "count": n}
+                                   for (names, fs), n in resp_combos.items()],
         "n_signal_channel_counts": sorted({len(k[0]) for k in combos}),
     }
 

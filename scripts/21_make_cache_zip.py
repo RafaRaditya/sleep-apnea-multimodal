@@ -24,6 +24,11 @@ ART = ROOT / "artifacts"
 INCLUDE_DIRS = [
     ("scripts", "scripts", "*.py"),
     ("config", "config", "*.json"),
+    ("artifacts/verify", "artifacts/verify", "*.json"),
+    ("artifacts/verify", "artifacts/verify", "*.csv"),
+    ("artifacts/audit", "artifacts/audit", "*.csv"),
+    ("artifacts/audit", "artifacts/audit", "*.json"),
+    ("artifacts/splits", "artifacts/splits", "*.csv"),
     ("artifacts/signals", "artifacts/signals", "*.npy"),
     ("artifacts/signals", "artifacts/signals", "*.csv"),
     ("artifacts/signals", "artifacts/signals", "*.json"),
@@ -32,10 +37,8 @@ INCLUDE_DIRS = [
     ("artifacts/normalization", "artifacts/normalization", "*.json"),
 ]
 
-# The unfiltered cache is only needed for the preprocessing ablation (arm A4). Included
-# automatically when present so one zip serves both Experiment 2 and Experiment 3.
-# Apnea-ECG is the optional ECG-only arm: its own signal cache and windows, kept separate from
-# the multimodal directories so it cannot enter a multimodal or combined run.
+# Unfiltered cache is included automatically for Experiment 3 (`no_filter`).
+# Apnea-ECG ECG-only arm caches and manifests are kept separate from multimodal directories.
 OPTIONAL_DIRS = [
     ("artifacts/signals_unfiltered", "artifacts/signals_unfiltered", "*.npy"),
     ("artifacts/signals_unfiltered", "artifacts/signals_unfiltered", "*.csv"),
@@ -55,6 +58,7 @@ def collect(scripts_only: bool = False,
     dirs = INCLUDE_DIRS[:2] if (scripts_only or apnea_only) else INCLUDE_DIRS
     optional = [] if scripts_only else OPTIONAL_DIRS
     items: list[tuple[Path, str]] = []
+    seen: set[str] = set()
     for src_rel, arc_root, pattern in dirs:
         src = ROOT / src_rel
         if not src.exists():
@@ -62,18 +66,33 @@ def collect(scripts_only: bool = False,
         for path in sorted(src.glob(pattern)):
             if SKIP_PARTS & set(path.parts):
                 continue
-            items.append((path, f"{arc_root}/{path.name}"))
+            arc = f"{arc_root}/{path.name}"
+            if arc not in seen:
+                items.append((path, arc))
+                seen.add(arc)
     for src_rel, arc_root, pattern in optional:
         if apnea_only and "apnea_ecg" not in src_rel:
             continue
         src = ROOT / src_rel
         if not src.exists():
-            print(f"note: {src_rel} absent, skipping (only needed for the ablation)")
+            print(f"note: {src_rel} absent, skipping (only needed for optional arms)")
             continue
         for path in sorted(src.glob(pattern)):
             if SKIP_PARTS & set(path.parts):
                 continue
-            items.append((path, f"{arc_root}/{path.name}"))
+            arc = f"{arc_root}/{path.name}"
+            if arc not in seen:
+                items.append((path, arc))
+                seen.add(arc)
+    if apnea_only and (ROOT / "artifacts" / "apnea_ecg" / "records.csv").exists():
+        import csv
+        with (ROOT / "artifacts" / "apnea_ecg" / "records.csv").open(encoding="utf-8") as fh:
+            for row in csv.DictReader(fh):
+                rel = row["ecg_path"].replace("\\", "/")
+                p = ROOT / rel
+                if p.exists() and rel not in seen:
+                    items.append((p, rel))
+                    seen.add(rel)
     return items
 
 

@@ -52,7 +52,7 @@ print(f"resp slice samples [{r}:{r+250}] len={len(resp[r:r+250])} "
       f"std={resp[r:r+250].std():.4f}")
 
 print("\n=== 3. temporal alignment: resp slice must equal ECG slice rescaled in time ===")
-for rec in ("ucddb002", "slp02a"):
+for rec in ("ucddb002", "slp02a", "a01"):
     e = np.load(SIG / f"{rec}_ecg100.npy")
     rr = np.load(SIG / f"{rec}_resp25.npy")
     if len(e) / ECG_FS > len(rr) / RESP_FS:
@@ -70,12 +70,23 @@ hits = g[(g.window_start_s < offset + 16) & (g.window_end_s > offset)]
 print(f"windows overlapping the event at t={offset}s: {len(hits)}")
 print(hits[["window_start_s", "window_end_s", "label", "positive_overlap_fraction"]].to_string(index=False))
 
-print("\n=== 5. stride policy actually used ===")
+print("\n=== 5. Apnea-ECG strict within-minute boundary check & slp41/slp45 exclusion ===")
 for duration in (10, 30):
     d = pd.read_csv(WIN / f"windows_{duration}s.csv", low_memory=False)
-    d = d[(d.seed == 42) & (d.record_id == "ucddb002")]
+    forbidden = set(d.record_id) & {"slp41", "slp45", "ucddb005"}
+    assert not forbidden, f"forbidden records present: {forbidden}"
+    apn = d[d.dataset == "Apnea-ECG"]
+    cross = apn[(apn.window_start_s // 60).astype(int) != ((apn.window_end_s - 1e-9) // 60).astype(int)]
+    assert len(cross) == 0, f"{duration}s: {len(cross)} Apnea-ECG windows cross a minute boundary"
+    print(f"{duration}s: Apnea-ECG rows={len(apn):,}, boundary crossings={len(cross)}, "
+          f"datasets={sorted(d.dataset.unique())}")
+
+print("\n=== 6. stride policy actually used ===")
+for duration in (10, 30):
+    d = pd.read_csv(WIN / f"windows_{duration}s.csv", low_memory=False)
     for split in ("train", "val", "test"):
-        g = d[d.split == split].sort_values("window_start_s")
+        sample_rec = d[(d.seed == 42) & (d.dataset == "UCDDB") & (d.split == split)].record_id.iloc[0]
+        g = d[(d.seed == 42) & (d.record_id == sample_rec)].sort_values("window_start_s")
         diffs = np.diff(g.window_start_s.to_numpy())
         uniq = np.unique(np.round(diffs, 2))
-        print(f"{duration}s {split:<6} stride(s)={uniq[:4]} n={len(g)}")
+        print(f"{duration}s {split:<6} ({sample_rec}) stride(s)={uniq[:4]} n={len(g)}")
