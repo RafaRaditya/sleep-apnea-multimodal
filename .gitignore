@@ -39,6 +39,7 @@ venv/
 .ipynb_checkpoints/
 
 # Editor / OS
+.vercel/
 .vscode/
 .idea/
 Thumbs.db
