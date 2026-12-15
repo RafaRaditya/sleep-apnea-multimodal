@@ -1692,7 +1692,7 @@ def build_duration_panel(
     )
 
 
-def build_report() -> str:
+def build_report(include_integrity: bool = True) -> str:
     d = load_data()
 
     # Core numbers read directly from artifacts
@@ -1725,8 +1725,9 @@ def build_report() -> str:
     win10_total = sum(1 for _ in open(ART / "windows" / "windows_10s.csv", encoding="utf-8")) - 1
     win30_total = sum(1 for _ in open(ART / "windows" / "windows_30s.csv", encoding="utf-8")) - 1
 
+    batasan_nav = '          <li><a href="#batasan">Catatan jujur &amp; batasan</a></li>\n' if include_integrity else ""
     # ---------------- Navigation
-    nav_html = """
+    nav_html = f"""
     <nav id="nav-panel" class="sidebar-nav" aria-label="Daftar isi laporan">
       <div class="nav-sheet-head">
         <strong>Daftar isi laporan</strong>
@@ -1759,7 +1760,7 @@ def build_report() -> str:
           <li><a href="#t7c">Tahap 7c: Uji prapemrosesan (Eksp. 3)</a></li>
           <li><a href="#t7d">Tahap 7d: Gabung 3 dataset (Eksp. 4)</a></li>
           <li><a href="#t7e">Tahap 7e: Uji tambahan 70 ECG</a></li>
-          <li><a href="#batasan">Catatan jujur &amp; batasan</a></li>
+{batasan_nav}          <li><a href="#kesimpulan">Kesimpulan</a></li>
           <li><a href="#berkas">Peta berkas asli</a></li>
         </ul>
       </div>
@@ -1773,15 +1774,6 @@ def build_report() -> str:
     a(f"""
     <section id="ringkasan" class="hero">
       <h1>Deteksi Henti Napas Saat Tidur dari Sinyal Jantung dan Pernapasan</h1>
-      <p class="hero-lead">
-        Panduan tahapan penelitian versi ramah pembaca untuk proyek Sleep Apnea Multimodal (pipeline v2).
-        Setiap penjelasan ditulis dengan bahasa sehari-hari terlebih dahulu, sementara tabel rincian teknis
-        tetap tersedia di lipatan yang bisa dibuka kapan saja.
-      </p>
-      <p class="hero-meta">
-        Sumber data: <code>artifacts/</code> (pipeline v2, 30 November 2026) | Acuan metodologi: <code>paper RM (1).pdf</code> |
-        Seluruh angka dibaca otomatis oleh skrip dari berkas keluaran eksperimen.
-      </p>
       {WAVE_MOTIF_SVG}
       <div class="intro-split">
         <div class="story-panel">
@@ -2673,15 +2665,16 @@ def build_report() -> str:
     """)
 
     # ---------------- CATATAN JUJUR & BATASAN
-    limits_rows = pd.DataFrame([
-        {"Batasan": "Jumlah pasien uji per seed terbatas", "Penjelasan sederhana": "Setiap seed multimodal hanya menguji 8 pasien baru (4 UCDDB, 2 MIT-BIH PSG, 2 Apnea-ECG), sehingga rentang kepercayaan bootstrap masih lebar."},
-        {"Batasan": "Ketelitian label berbeda antar dataset", "Penjelasan sederhana": "UCDDB mencatat event per detik, MIT-BIH PSG per 30 detik, sedangkan Apnea-ECG per 60 detik (sehingga potongan 10 detik mewarisi label menit yang lebih kasar)."},
-        {"Batasan": "Estimasi AHI klinis belum dijalankan", "Penjelasan sederhana": "Penelitian ini menilai klasifikasi per potongan waktu (window), belum menghitung indeks keparahan tidur semalaman (AHI, Bagian 3.5.4) maupun uji klinis."},
-        {"Batasan": "Perbedaan tipe GPU antar kelompok eksperimen", "Penjelasan sederhana": "Eksperimen 1, 2, dan uji kecepatan berjalan di NVIDIA Tesla T4, sedangkan Eksperimen 3, 4, dan suplemen Apnea-ECG di NVIDIA L4. Di dalam satu eksperimen yang sama, GPU tidak pernah dicampur."},
-        {"Batasan": "Anti-aliasing bawaan pada no_filter", "Penjelasan sederhana": "Lengan no_filter tetap melewati filter anti-aliasing bawaan resample_poly saat penyamaan frekuensi, sehingga hanya menguji penghapusan filter fisiologis eksplisit."},
-    ])
+    if include_integrity:
+        limits_rows = pd.DataFrame([
+            {"Batasan": "Jumlah pasien uji per seed terbatas", "Penjelasan sederhana": "Setiap seed multimodal hanya menguji 8 pasien baru (4 UCDDB, 2 MIT-BIH PSG, 2 Apnea-ECG), sehingga rentang kepercayaan bootstrap masih lebar."},
+            {"Batasan": "Ketelitian label berbeda antar dataset", "Penjelasan sederhana": "UCDDB mencatat event per detik, MIT-BIH PSG per 30 detik, sedangkan Apnea-ECG per 60 detik (sehingga potongan 10 detik mewarisi label menit yang lebih kasar)."},
+            {"Batasan": "Estimasi AHI klinis belum dijalankan", "Penjelasan sederhana": "Penelitian ini menilai klasifikasi per potongan waktu (window), belum menghitung indeks keparahan tidur semalaman (AHI, Bagian 3.5.4) maupun uji klinis."},
+            {"Batasan": "Perbedaan tipe GPU antar kelompok eksperimen", "Penjelasan sederhana": "Eksperimen 1, 2, dan uji kecepatan berjalan di NVIDIA Tesla T4, sedangkan Eksperimen 3, 4, dan suplemen Apnea-ECG di NVIDIA L4. Di dalam satu eksperimen yang sama, GPU tidak pernah dicampur."},
+            {"Batasan": "Anti-aliasing bawaan pada no_filter", "Penjelasan sederhana": "Lengan no_filter tetap melewati filter anti-aliasing bawaan resample_poly saat penyamaan frekuensi, sehingga hanya menguji penghapusan filter fisiologis eksplisit."},
+        ])
 
-    a(f"""
+        a(f"""
     <section id="batasan" class="report-section">
       <div class="stage-kicker">Integritas ilmiah</div>
       <h2>Catatan jujur: apa yang boleh dan tidak boleh disimpulkan</h2>
@@ -2713,6 +2706,57 @@ def build_report() -> str:
       </div>
       <h3>Lima batasan utama penelitian</h3>
       {table_html(limits_rows, caption="Batasan metodologis yang wajib dilaporkan secara transparan")}
+    </section>
+    """)
+
+    # ---------------- KESIMPULAN
+    a(f"""
+    <section id="kesimpulan" class="report-section">
+      <div class="stage-kicker">Penutup</div>
+      <h2>Kesimpulan utama penelitian</h2>
+      <p class="section-intro">
+        Dari seluruh rangkaian pengujian pada 45 rekaman (44 pasien unik) lintas 3 dataset dan 3 pembagian acak
+        (seed 42, 1337, 2024) tanpa kebocoran pasien, penelitian ini menghasilkan lima kesimpulan utama:
+      </p>
+      <div class="story-panel">
+        <ul>
+          <li>
+            <strong>Fusi dua arah (cross-attention) membantu di tingkat pasien:</strong>
+            Model Usulan (<code>proposed</code>) selalu mengalahkan penggabungan sederhana (<code>simple_fusion</code>)
+            dan sinyal jantung tunggal (<code>ecg_only</code>) di kedua durasi, serta meraih peringkat pertama pada
+            rata-rata per pasien (Mean Subject AUC <strong>{fmt_id(float(dp30['mean_subject_auc']))}</strong> pada 30 detik
+            dan <strong>{fmt_id(float(dp10['mean_subject_auc']))}</strong> pada 10 detik). Meski demikian, pada skor gabungan
+            keseluruhan (Pooled AUC), sinyal napas saja (<code>resp_only</code>) tetap unggul tipis
+            ({fmt_id(float(r30['test_roc_auc']))} vs {fmt_id(float(p30['test_roc_auc']))} pada 30 detik).
+          </li>
+          <li>
+            <strong>Tukar-tambah yang jelas antara potongan 10 detik dan 30 detik:</strong>
+            Potongan 30 detik memberi akurasi lebih tinggi karena konteks napas dan reaksi detak jantungnya lebih panjang.
+            Sebaliknya, potongan 10 detik mempercepat inferensi <strong>{fmt_id(float(eff_p['ms_ratio_30_over_10']), 2)}x</strong>
+            pada GPU Tesla T4 ({fmt_id(float(eff_p['ms_per_window_mean_10s']), 4)} ms vs {fmt_id(float(eff_p['ms_per_window_mean_30s']), 4)} ms)
+            sambil mempertahankan <strong>{fmt_id(retained_subj_pct, 1)}%</strong> performa rata-rata per pasien.
+          </li>
+          <li>
+            <strong>Penyetaraan skala (normalisasi z-score) paling menentukan:</strong>
+            Menghapus normalisasi menjatuhkan Test AUC Model Usulan sebesar
+            <strong>{fmt_id(float(abl_prop.loc['no_norm', 'test_roc_auc']) - base_auc)}</strong>, jauh lebih besar
+            dibandingkan menghapus filter ({fmt_id(float(abl_prop.loc['no_filter', 'test_roc_auc']) - base_auc)})
+            maupun clipping ({fmt_id(float(abl_prop.loc['no_clip', 'test_roc_auc']) - base_auc)}).
+          </li>
+          <li>
+            <strong>Menggabung 3 dataset memperluas ketangguhan Model Usulan:</strong>
+            Pada Eksperimen 4, hanya Model Usulan yang mengalami kenaikan di ketiga dataset sekaligus saat dilatih
+            gabungan (<code>combined</code>). Pada uji lintas rumah sakit tanpa pelatihan target (LODO), model yang dilatih
+            dari UCDDB + Apnea-ECG bahkan melampaui pelatihan lokal pada dataset kecil MIT-BIH PSG.
+          </li>
+          <li>
+            <strong>Sinyal jantung tunggal belum cukup stabil antar-pasien:</strong>
+            Uji pelengkap terpisah pada 70 rekaman (32 pasien unik) Apnea-ECG menghasilkan skor uji yang sangat
+            bervariasi antar-seed ({fmt_id(float(ap30['test_roc_auc']))} ± {fmt_id(float(ap30['test_roc_auc_sd']))} pada 30 detik),
+            yang memperkuat pentingnya menggabungkan ECG dengan sinyal pernapasan.
+          </li>
+        </ul>
+      </div>
     </section>
     """)
 
@@ -2800,8 +2844,9 @@ def build_report() -> str:
 
 
 if __name__ == "__main__":
-    document = build_report()
-    assert "\u2014" not in document, "Em dash ditemukan di keluaran HTML (melanggar aturan copywriting)."
-    out_path = OUT / "stage_report_pemula.html"
-    out_path.write_text(document, encoding="utf-8")
-    print(f"wrote {out_path} ({out_path.stat().st_size / 1024:.0f} KB)")
+    for inc, fname in ((True, "stage_report_pemula.html"), (False, "stage_report_pemula_v2.html")):
+        document = build_report(include_integrity=inc)
+        assert "\u2014" not in document, "Em dash ditemukan di keluaran HTML (melanggar aturan copywriting)."
+        out_path = OUT / fname
+        out_path.write_text(document, encoding="utf-8")
+        print(f"wrote {out_path} ({out_path.stat().st_size / 1024:.0f} KB)")

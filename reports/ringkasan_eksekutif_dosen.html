@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ringkasan Eksekutif 1 Halaman: Deteksi Sleep Apnea Multimodal</title>
+  <style>
+    :root {
+      --bg: #F9F6F0;
+      --paper: #FFFFFF;
+      --tint: #F2EDE3;
+      --ink: #1C242B;
+      --muted: #4A5660;
+      --border: #D8D1C4;
+      --border-strong: #767065;
+      --accent: #A83B1F;
+      --accent-hover: #862D16;
+      --teal: #17594A;
+      --font-serif: Georgia, "Iowan Old Style", "Palatino Linotype", Cambria, serif;
+      --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 20px 14px 40px;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      font-size: 13.5px;
+      line-height: 1.48;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a[href], button { cursor: pointer; }
+    :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+    .toolbar {
+      max-width: 210mm;
+      margin: 0 auto 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .toolbar-note {
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .toolbar-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 44px;
+      padding: 8px 14px;
+      border-radius: 6px;
+      border: 1.5px solid var(--border-strong);
+      background: var(--paper);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 600;
+      text-decoration: none;
+    }
+    .btn:hover { background: var(--tint); border-color: var(--accent); }
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #FFFFFF;
+    }
+    .btn-primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+
+    .sheet {
+      max-width: 210mm;
+      margin: 0 auto;
+      background: var(--paper);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14mm 15mm 12mm;
+    }
+
+    header.doc-head {
+      border-bottom: 2px solid var(--ink);
+      padding-bottom: 9px;
+      margin-bottom: 12px;
+    }
+    .kicker {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--accent);
+      margin: 0 0 3px;
+    }
+    h1 {
+      font-family: var(--font-serif);
+      font-size: clamp(18px, 2.2vw, 21px);
+      line-height: 1.22;
+      margin: 0 0 5px;
+      letter-spacing: -0.015em;
+    }
+    .meta {
+      font-size: 11.5px;
+      color: var(--muted);
+      margin: 0;
+    }
+
+    h2 {
+      font-family: var(--font-serif);
+      font-size: 14px;
+      color: var(--ink);
+      margin: 12px 0 5px;
+      padding-bottom: 3px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    p { margin: 0 0 7px; }
+    p:last-child { margin-bottom: 0; }
+
+    .two-col {
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 14px;
+      margin-top: 8px;
+    }
+
+    .flow-box {
+      background: var(--tint);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 9px 11px;
+      font-size: 12.2px;
+    }
+    .flow-box ol {
+      margin: 4px 0 0;
+      padding-left: 16px;
+    }
+    .flow-box li { margin-bottom: 3px; }
+    .flow-box li:last-child { margin-bottom: 0; }
+
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      margin: 6px 0 8px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+    th {
+      text-align: left;
+      background: var(--tint);
+      border-top: 1px solid var(--border-strong);
+      border-bottom: 1px solid var(--border-strong);
+      padding: 5px 7px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    td {
+      padding: 5px 7px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    th.num, td.num { text-align: right; }
+
+    .limits-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px 14px;
+      font-size: 12px;
+      margin-top: 5px;
+    }
+    .limit-item strong {
+      color: var(--accent);
+    }
+
+    footer.doc-foot {
+      margin-top: 11px;
+      padding-top: 7px;
+      border-top: 1px solid var(--border);
+      font-size: 11px;
+      color: var(--muted);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    @media (max-width: 720px) {
+      .sheet { padding: 18px 16px; }
+      .two-col, .limits-grid { grid-template-columns: minmax(0, 1fr); }
+    }
+
+    @page {
+      size: A4;
+      margin: 10mm;
+    }
+    @media print {
+      body { background: #FFFFFF; padding: 0; font-size: 11.2px; line-height: 1.4; }
+      .no-print { display: none !important; }
+      .sheet {
+        max-width: none;
+        border: 0;
+        border-radius: 0;
+        padding: 0;
+      }
+      table { font-size: 10.6px; }
+      .flow-box, .limits-grid { font-size: 10.8px; }
+      h1 { font-size: 17px; }
+      h2 { font-size: 12.5px; margin: 9px 0 4px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="toolbar no-print">
+    <span class="toolbar-note">Versi ringkas 1 halaman A4 untuk dibaca cepat (2 menit).</span>
+    <div class="toolbar-actions">
+      <a class="btn" href="stage_report_pemula.html">Buka Versi Lengkap (Ramah Pemula)</a>
+      <button type="button" class="btn btn-primary" onclick="window.print()">Cetak / Simpan PDF (A4)</button>
+    </div>
+  </div>
+
+  <main class="sheet">
+    <header class="doc-head">
+      <p class="kicker">Ringkasan Eksekutif Penelitian (Pipeline v2 Terverifikasi)</p>
+      <h1>Deteksi Sleep Apnea Multimodal Menggunakan Sinyal ECG dan Pernapasan dengan Harmonisasi Multi-Dataset dan Windowing Pendek</h1>
+      <p class="meta">
+        Tim: Muhammad Fariz Rayhan Ramadhan, Muhammad Fatih Rafa Raditya Hasan, Raden Reyski Azka Rakhmadya (BINUS University, Bekasi) |
+        Acuan: paper RM (1).pdf | Sumber angka: artifacts/ (30 November 2026)
+      </p>
+    </header>
+
+    <div class="two-col">
+      <section>
+        <h2>1. Tujuan dan Fokus Penelitian</h2>
+        <p>
+          Penelitian ini membangun dan mengevaluasi pipeline deep learning berbasis <strong>Dual-Branch Transformer (Post-LN) dengan Bidirectional Cross-Attention</strong> untuk mendeteksi kejadian sleep apnea langsung dari sinyal 1D detak jantung (ECG) dan aliran napas (airflow).
+        </p>
+        <p>
+          Alih-alih hanya melatih satu model, studi ini menjawab empat pertanyaan empiris secara terkontrol: (1) efektivitas fusi cross-attention dibanding sinyal tunggal dan fusi sederhana, (2) kompromi durasi potongan 10 detik vs 30 detik beserta kecepatan inferensi, (3) peran tiap langkah prapemrosesan (ablation), serta (4) dampak penggabungan tiga dataset dan uji lintas pusat (LODO).
+        </p>
+      </section>
+
+      <aside class="flow-box" aria-label="Alur pengujian singkat">
+        <strong>2. Alur Uji Anti-Kebocoran Data</strong>
+        <ol>
+          <li><strong>Audit 3 dataset PhysioNet:</strong> 45 rekaman layak dari 44 pasien unik (24 UCDDB, 13 MIT-BIH PSG / 12 pasien, 8 Apnea-ECG berpasangan <code>Resp N</code>).</li>
+          <li><strong>Split per pasien (3 seed: 42, 1337, 2024):</strong> 28 latih / 8 validasi / 8 uji (0 kebocoran pasien).</li>
+          <li><strong>Prapemrosesan:</strong> ECG 100 Hz, napas 25 Hz, filter, z-score dari data latih saja, clip ±5σ, potong 10 s &amp; 30 s.</li>
+          <li><strong>Freeze &amp; uji 1x:</strong> Tuning &amp; ambang F1 dikunci di validasi (<code>frozen.json</code>), lalu data uji dibaca tepat satu kali.</li>
+        </ol>
+      </aside>
+    </div>
+
+    <section>
+      <h2>3. Ringkasan Hasil 4 Eksperimen Utama + Analisis Pelengkap</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Eksperimen</th>
+              <th>Pengujian yang Dilakukan</th>
+              <th>Temuan Utama (Rata-rata ± SD, 3 Seed)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Eksp. 1</strong><br>Adu 4 Model</td>
+              <td><code>proposed</code> vs <code>resp_only</code>, <code>simple_fusion</code>, <code>ecg_only</code> pada 44 pasien yang sama.</td>
+              <td><strong>30 dtk:</strong> <code>proposed</code> meraih <strong>#1 Mean Subject AUC (0,7688 ± 0,0104)</strong> dan konsisten mengalahkan <code>simple_fusion</code> (0,7504) serta <code>ecg_only</code> (0,5318). Pada Pooled AUC &amp; F1 gabungan, <code>resp_only</code> unggul tipis (0,8952 / F1 0,7169 vs <code>proposed</code> 0,8840 / F1 0,6845). Pola sama pada 10 dtk.</td>
+            </tr>
+            <tr>
+              <td><strong>Eksp. 2 &amp; §3.5.3</strong><br>10 s vs 30 s</td>
+              <td>Perbandingan durasi 10 dtk (50 token) vs 30 dtk (150 token) dan latensi GPU NVIDIA Tesla T4 (batch 64).</td>
+              <td>30 dtk menaikkan Pooled AUC <code>proposed</code> sebesar <strong>+0,0555</strong> (naik di 3/3 seed). Sebaliknya, 10 dtk mempercepat inferensi <strong>2,30×</strong> (0,0509 vs 0,1170 ms/window) sambil mempertahankan <strong>96,7%</strong> Mean Subject AUC (0,7436 vs 0,7688).</td>
+            </tr>
+            <tr>
+              <td><strong>Eksp. 3</strong><br>Ablation (72 run)</td>
+              <td>Melepas/mengubah 1 langkah prapemrosesan per lengan pada 30 dtk (NVIDIA L4).</td>
+              <td>Menghapus <strong>normalisasi z-score</strong> paling merusak <code>proposed</code> (<strong>−0,0934</strong> AUC, F1 −0,0895). Menghapus filter (−0,0200) dan clipping (−0,0197) menurunkan performa moderat. Normalisasi per rekaman menaikkan <code>ecg_only</code> (0,5913 ke 0,7001).</td>
+            </tr>
+            <tr>
+              <td><strong>Eksp. 4</strong><br>Harmonisasi &amp; LODO</td>
+              <td><code>single</code> vs <code>combined</code> (3 dataset) vs <code>LODO</code> (tanpa target, norm per rekaman) pada subjek uji identik.</td>
+              <td><code>proposed</code> adalah <strong>satu-satunya model yang naik di ketiga dataset sekaligus</strong> saat dilatih gabungan (Apnea-ECG +0,0189; PSG +0,0607; UCDDB +0,0013). Pada LODO, <code>proposed</code> di PSG (0,6438) mengalahkan latih PSG sendiri (0,5762), dan LODO penuh Apnea-ECG mencapai <strong>0,9387</strong>.</td>
+            </tr>
+            <tr>
+              <td><strong>Suplemen</strong><br>70 ECG-Only</td>
+              <td>Jalur terpisah 70 rekaman Apnea-ECG (32 pasien unik: 22/5/5) khusus <code>ecg_only</code>.</td>
+              <td>Validasi tinggi (0,8864 di 30 dtk), tetapi uji pada 5 pasien baru turun dan tidak stabil (<strong>0,6150 ± 0,1977</strong>), mengonfirmasi keterbatasan ECG tunggal antar-individu.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section>
+      <h2>4. Empat Batasan Ilmiah yang Dilaporkan Secara Transparan</h2>
+      <div class="limits-grid">
+        <div class="limit-item">
+          <strong>1. Ukuran kohort uji terbatas:</strong> setiap seed menguji 8 pasien baru (4 UCDDB, 2 PSG, 2 Apnea-ECG), sehingga rentang kepercayaan bootstrap 95% masih relatif lebar.
+        </div>
+        <div class="limit-item">
+          <strong>2. Granularitas label berbeda:</strong> UCDDB per detik (event), MIT-BIH PSG per epoch 30 detik, dan Apnea-ECG per menit 60 detik (berpotensi menimbulkan label noise pada jendela pendek).
+        </div>
+        <div class="limit-item">
+          <strong>3. Belum mencakup estimasi AHI klinis:</strong> evaluasi berfokus pada klasifikasi per window; estimasi AHI semalaman dan derajat keparahan klinis (Bagian 3.5.4) disarankan untuk studi lanjutan.
+        </div>
+        <div class="limit-item">
+          <strong>4. Perbedaan GPU antar eksperimen:</strong> Eksp. 1, 2, dan efisiensi berjalan di NVIDIA Tesla T4, sedangkan Eksp. 3, 4, dan suplemen di NVIDIA L4 (di dalam tiap eksperimen GPU selalu seragam).
+        </div>
+      </div>
+    </section>
+
+    <footer class="doc-foot">
+      <span><strong>Versi lengkap (dengan grafik, analogi, kamus istilah, &amp; tabel detail):</strong> <code>reports/stage_report_pemula.html</code></span>
+      <span><strong>Verifikasi otomatis:</strong> seluruh gerbang skrip 09, 24, 25, 27, 31 berstatus PASS.</span>
+    </footer>
+  </main>
+</body>
+</html>

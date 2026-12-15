@@ -1127,6 +1127,7 @@ footer.report-footer {
           <li><a href="#t7d">Tahap 7d: Gabung 3 dataset (Eksp. 4)</a></li>
           <li><a href="#t7e">Tahap 7e: Uji tambahan 70 ECG</a></li>
           <li><a href="#batasan">Catatan jujur &amp; batasan</a></li>
+          <li><a href="#kesimpulan">Kesimpulan</a></li>
           <li><a href="#berkas">Peta berkas asli</a></li>
         </ul>
       </div>
@@ -1136,15 +1137,6 @@ footer.report-footer {
       
     <section id="ringkasan" class="hero">
       <h1>Deteksi Henti Napas Saat Tidur dari Sinyal Jantung dan Pernapasan</h1>
-      <p class="hero-lead">
-        Panduan tahapan penelitian versi ramah pembaca untuk proyek Sleep Apnea Multimodal (pipeline v2).
-        Setiap penjelasan ditulis dengan bahasa sehari-hari terlebih dahulu, sementara tabel rincian teknis
-        tetap tersedia di lipatan yang bisa dibuka kapan saja.
-      </p>
-      <p class="hero-meta">
-        Sumber data: <code>artifacts/</code> (pipeline v2, 30 November 2026) | Acuan metodologi: <code>paper RM (1).pdf</code> |
-        Seluruh angka dibaca otomatis oleh skrip dari berkas keluaran eksperimen.
-      </p>
       
 <svg class="wave-motif" viewBox="0 0 860 54" width="860" height="54" aria-hidden="true" focusable="false">
   <path d="M 0 34 Q 45 14, 90 34 T 180 34 T 270 34 T 360 34 T 450 34 T 540 34 T 630 34 T 720 34 T 810 34 L 860 34"
@@ -1783,6 +1775,55 @@ footer.report-footer {
       </div>
       <h3>Lima batasan utama penelitian</h3>
       <div class="table-wrap" tabindex="0" role="region" aria-label="Batasan metodologis yang wajib dilaporkan secara transparan"><table><caption>Batasan metodologis yang wajib dilaporkan secara transparan</caption><thead><tr><th scope="col" class="">Batasan</th><th scope="col" class="">Penjelasan sederhana</th></tr></thead><tbody><tr><td class="">Jumlah pasien uji per seed terbatas</td><td class="">Setiap seed multimodal hanya menguji 8 pasien baru (4 UCDDB, 2 MIT-BIH PSG, 2 Apnea-ECG), sehingga rentang kepercayaan bootstrap masih lebar.</td></tr><tr><td class="">Ketelitian label berbeda antar dataset</td><td class="">UCDDB mencatat event per detik, MIT-BIH PSG per 30 detik, sedangkan Apnea-ECG per 60 detik (sehingga potongan 10 detik mewarisi label menit yang lebih kasar).</td></tr><tr><td class="">Estimasi AHI klinis belum dijalankan</td><td class="">Penelitian ini menilai klasifikasi per potongan waktu (window), belum menghitung indeks keparahan tidur semalaman (AHI, Bagian 3.5.4) maupun uji klinis.</td></tr><tr><td class="">Perbedaan tipe GPU antar kelompok eksperimen</td><td class="">Eksperimen 1, 2, dan uji kecepatan berjalan di NVIDIA Tesla T4, sedangkan Eksperimen 3, 4, dan suplemen Apnea-ECG di NVIDIA L4. Di dalam satu eksperimen yang sama, GPU tidak pernah dicampur.</td></tr><tr><td class="">Anti-aliasing bawaan pada no_filter</td><td class="">Lengan no_filter tetap melewati filter anti-aliasing bawaan resample_poly saat penyamaan frekuensi, sehingga hanya menguji penghapusan filter fisiologis eksplisit.</td></tr></tbody></table></div>
+    </section>
+    
+
+    <section id="kesimpulan" class="report-section">
+      <div class="stage-kicker">Penutup</div>
+      <h2>Kesimpulan utama penelitian</h2>
+      <p class="section-intro">
+        Dari seluruh rangkaian pengujian pada 45 rekaman (44 pasien unik) lintas 3 dataset dan 3 pembagian acak
+        (seed 42, 1337, 2024) tanpa kebocoran pasien, penelitian ini menghasilkan lima kesimpulan utama:
+      </p>
+      <div class="story-panel">
+        <ul>
+          <li>
+            <strong>Fusi dua arah (cross-attention) membantu di tingkat pasien:</strong>
+            Model Usulan (<code>proposed</code>) selalu mengalahkan penggabungan sederhana (<code>simple_fusion</code>)
+            dan sinyal jantung tunggal (<code>ecg_only</code>) di kedua durasi, serta meraih peringkat pertama pada
+            rata-rata per pasien (Mean Subject AUC <strong>0,7688</strong> pada 30 detik
+            dan <strong>0,7436</strong> pada 10 detik). Meski demikian, pada skor gabungan
+            keseluruhan (Pooled AUC), sinyal napas saja (<code>resp_only</code>) tetap unggul tipis
+            (0,8952 vs 0,8840 pada 30 detik).
+          </li>
+          <li>
+            <strong>Tukar-tambah yang jelas antara potongan 10 detik dan 30 detik:</strong>
+            Potongan 30 detik memberi akurasi lebih tinggi karena konteks napas dan reaksi detak jantungnya lebih panjang.
+            Sebaliknya, potongan 10 detik mempercepat inferensi <strong>2,30x</strong>
+            pada GPU Tesla T4 (0,0509 ms vs 0,1170 ms)
+            sambil mempertahankan <strong>96,7%</strong> performa rata-rata per pasien.
+          </li>
+          <li>
+            <strong>Penyetaraan skala (normalisasi z-score) paling menentukan:</strong>
+            Menghapus normalisasi menjatuhkan Test AUC Model Usulan sebesar
+            <strong>-0,0934</strong>, jauh lebih besar
+            dibandingkan menghapus filter (-0,0200)
+            maupun clipping (-0,0197).
+          </li>
+          <li>
+            <strong>Menggabung 3 dataset memperluas ketangguhan Model Usulan:</strong>
+            Pada Eksperimen 4, hanya Model Usulan yang mengalami kenaikan di ketiga dataset sekaligus saat dilatih
+            gabungan (<code>combined</code>). Pada uji lintas rumah sakit tanpa pelatihan target (LODO), model yang dilatih
+            dari UCDDB + Apnea-ECG bahkan melampaui pelatihan lokal pada dataset kecil MIT-BIH PSG.
+          </li>
+          <li>
+            <strong>Sinyal jantung tunggal belum cukup stabil antar-pasien:</strong>
+            Uji pelengkap terpisah pada 70 rekaman (32 pasien unik) Apnea-ECG menghasilkan skor uji yang sangat
+            bervariasi antar-seed (0,6150 ± 0,1977 pada 30 detik),
+            yang memperkuat pentingnya menggabungkan ECG dengan sinyal pernapasan.
+          </li>
+        </ul>
+      </div>
     </section>
     
 
